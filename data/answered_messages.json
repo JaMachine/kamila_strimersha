@@ -1,0 +1,57 @@
+[
+  {
+    "id": "q_name",
+    "nick": "viewer_kz",
+    "message": "Как тебя зовут?",
+    "answerRef": {
+      "text": "Меня зовут Камила! Всем привет!",
+      "audio": "audio/answers/name.mp3"
+    },
+    "avatar": null,
+    "type": "base"
+  },
+  {
+    "id": "q_city",
+    "nick": "astana_boy",
+    "message": "Ты откуда вообще?",
+    "answerRef": {
+      "text": "Я из Астаны, если кто ещё не в курсе.",
+      "audio": "audio/answers/city.mp3"
+    },
+    "avatar": null,
+    "type": "base"
+  },
+  {
+    "id": "q_genre",
+    "nick": "tgk_insider",
+    "message": "Какой тут основной жанр контента?",
+    "answerRef": {
+      "text": "Чистая постирония, хаос и немного здравого смысла.",
+      "audio": "audio/answers/genre.mp3"
+    },
+    "avatar": null,
+    "type": "alt"
+  },
+  {
+    "id": "q_yura",
+    "nick": "yura_dev",
+    "message": "Стрим из шкафа — это канон?",
+    "answerRef": {
+      "text": "Конечно, акустика в шкафу вообще топ.",
+      "audio": "audio/answers/closet.mp3"
+    },
+    "avatar": "drawable/avatar/tg_yura.png",
+    "type": "alt"
+  },
+  {
+    "id": "q_clown",
+    "nick": "circus_fan",
+    "message": "Когда уже костюм клоуна?",
+    "answerRef": {
+      "text": "Копите опыт или звёзды — он стоит целое состояние!",
+      "audio": "audio/answers/clown.mp3"
+    },
+    "avatar": null,
+    "type": "base"
+  }
+]

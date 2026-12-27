@@ -1,0 +1,58 @@
+[
+  {
+    "id": "g_1",
+    "nick": "yura_dev",
+    "message": "Поток пошёл, смотрим как растёт онлайн",
+    "answerRef": null,
+    "avatar": "drawable/avatar/tg_yura.png"
+  },
+  {
+    "id": "g_2",
+    "nick": "tgk_insider",
+    "message": "А где лор про набережную Астаны?",
+    "answerRef": null,
+    "avatar": null
+  },
+  {
+    "id": "g_3",
+    "nick": "anon_999",
+    "message": "ку",
+    "answerRef": null,
+    "avatar": null
+  },
+  {
+    "id": "g_4",
+    "nick": "spam_bot_0",
+    "message": "++++++++++++",
+    "answerRef": null,
+    "avatar": null
+  },
+  {
+    "id": "g_5",
+    "nick": "larp_enjoyer",
+    "message": "Ларпмила уже в чате или нет?",
+    "answerRef": null,
+    "avatar": null
+  },
+  {
+    "id": "g_6",
+    "nick": "chat_runner",
+    "message": "опа, уже быстрее едет",
+    "answerRef": null,
+    "avatar": null
+  },
+  {
+    "id": "g_7",
+    "nick": "night_owl",
+    "message": "че по онлайну там",
+    "answerRef": null,
+    "avatar": null
+  },
+  {
+    "id": "g_8",
+    "nick": "pixel_cat",
+    "message": "мяу в чат",
+    "answerRef": null,
+    "avatar": null
+  }
+]

@@ -1,0 +1,24 @@
+[
+  {
+    "id": "first_1",
+    "nick": "yura_dev",
+    "message": "Стрим пошёл! Проверяю звук и чат — как настроение?",
+    "answerRef": {
+      "text": "Всем ку! Стрим запущен, погнали смотреть что будет дальше!",
+      "audio": "audio/answers/first_hello.mp3"
+    },
+    "avatar": "drawable/avatar/tg_yura.png",
+    "type": "base"
+  },
+  {
+    "id": "first_2",
+    "nick": "tgk_insider",
+    "message": "Первый на месте! С чего сегодня начинаем эфир?",
+    "answerRef": {
+      "text": "С самого начала — почитаем чат, пока он ещё не разогнался.",
+      "audio": "audio/answers/first_start.mp3"
+    },
+    "avatar": null,
+    "type": "alt"
+  }
+]
