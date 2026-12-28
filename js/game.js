@@ -358,7 +358,6 @@ async function fetchWithTimeout(url, options = {}) {
   const timer = setTimeout(() => ctrl.abort(), CONFIG.requestTimeoutMs);
   try {
     const res = await fetch(url, { ...options, signal: ctrl.signal });
-    // тело читаем под тем же таймаутом
     const body = options.method === 'HEAD' ? '' : await res.text();
     return { ok: res.ok, type: res.headers.get('content-type') || '', body };
   } finally {
@@ -402,11 +401,6 @@ function pickRandomWrongAudio() {
   return normalizedFolder + file;
 }
 
-// Рост онлайна зрителей по времени стрима (с микроколебаниями каждую секунду, но в целом вверх):
-// 0..60 сек: ~0 .. 7 000
-// 60..120 сек: набирает до ~25 000
-// 120..180 сек: 100 000 .. 300 000
-// >180 сек: дальше больше
 let currentViewers = 0;
 let viewerTickAccum = 0;
 
@@ -437,7 +431,6 @@ function stepViewers(dt) {
   if (currentViewers === 0 && game.elapsedSec > 0 && game.elapsedSec < 3) {
     currentViewers = Math.max(1, Math.round(target * (0.7 + Math.random() * 0.4)));
   } else {
-    // Двигаемся к тренду + небольшой живой откат/всплеск
     const drift = (target - currentViewers) * 0.35;
     const jitterAmplitude = Math.max(2, target * 0.045);
     const jitter = (Math.random() * 2 - 1) * jitterAmplitude;
@@ -454,30 +447,27 @@ function updateViewersUi() {
   viewersBadge.textContent = `👁 ${formatViewers(currentViewers)}`;
 }
 
-// Частота появления сообщений:
-// Первые ~15 сек — комфортно медленно (~1.4–2.0 сек между сообщениями)
-// К ~180 сек (3-я минута) — сверхбыстрый поток (~0.025 сек / ~40 сообщ в сек), где текст смазывается
 function getSpawnIntervalSec(sec) {
   if (sec < 15) {
-    return 1.85 - (sec / 15) * 0.45; // 1.85s -> 1.40s
+    return 1.85 - (sec / 15) * 0.45;
   }
   if (sec < 60) {
     const t = (sec - 15) / 45;
-    return 1.40 * Math.pow(0.32 / 1.40, t); // -> 0.32s
+    return 1.40 * Math.pow(0.32 / 1.40, t);
   }
   if (sec < 120) {
     const t = (sec - 60) / 60;
-    return 0.32 * Math.pow(0.09 / 0.32, t); // -> 0.09s
+    return 0.32 * Math.pow(0.09 / 0.32, t);
   }
   if (sec < 180) {
     const t = (sec - 120) / 60;
-    return 0.09 * Math.pow(0.022 / 0.09, t); // -> 0.022s (сплошной размытый поток к 3-й минуте)
+    return 0.09 * Math.pow(0.022 / 0.09, t);
   }
   return 0.018;
 }
 
 let game = {
-  mode: 'start', // 'start' | 'live' | 'gameover'
+  mode: 'start',
   running: false,
   elapsedSec: 0,
   earnedXp: 0,
@@ -506,8 +496,6 @@ const speechText = document.getElementById('speechText');
 const chatPanel = document.getElementById('chatPanel');
 const chatResizeHandle = document.getElementById('chatResizeHandle');
 const chatStream = document.getElementById('chatStream');
-const loadingScreen = document.getElementById('loadingScreen');
-const loadingStatusText = document.getElementById('loadingStatusText');
 const startScreen = document.getElementById('startScreen');
 const startXpBadge = document.getElementById('startXpBadge');
 const wardrobeModal = document.getElementById('wardrobeModal');
@@ -558,7 +546,6 @@ function updateSpriteState() {
   probe.src = pngPath;
 }
 
-// Авто-обнаружение доступных аудиофайлов из папок (без JSON, чтобы можно было просто докидывать файлы)
 let discoveredStartAudios = [];
 let discoveredEndAudios = [];
 let discoveredIdleAudios = [];
@@ -566,6 +553,7 @@ let discoveredWrongAudios = [];
 
 let voiceChannel = 'none'; // 'none' | 'intro' | 'answer' | 'idle' | 'wrong' | 'end'
 let answerAudioPlaying = false;
+let answerVoiceActive = false; // true пока звучит ответ на вопрос (правильный или неправильный)
 let silenceTimerSec = 0;
 let waitingForSilenceAfterVoice = false;
 let answeredClicksCount = 0;
@@ -593,8 +581,6 @@ function categoryOf(name) {
   ) || null;
 }
 
-// Понимает и объект по категориям ({ "start": ["test1.ogg"] }), и плоский список путей.
-// Файлы без категории в плоском списке считаются стартовыми.
 function parseManifest(data) {
   const result = { start: [], end: [], idle: [], wrong: [] };
   const walk = (node, category) => {
@@ -633,7 +619,6 @@ async function loadManifest() {
   return parseManifest([]);
 }
 
-// Листинг папки (его отдают Live Server, python -m http.server и т.п.) — ловит любые имена файлов
 async function listFolderAudios(folder) {
   try {
     const res = await fetchWithTimeout(folder);
@@ -670,7 +655,6 @@ async function probeAudioUrl(url) {
   });
 }
 
-// Запасной перебор типовых имён: идёт в фоне, по 6 запросов сразу, запуск не ждёт
 async function probePoolAudios(key) {
   const { folders, files, prefix } = AUDIO_CATEGORIES[key];
   const candidates = new Set();
@@ -694,14 +678,13 @@ async function probePoolAudios(key) {
   await Promise.all(Array.from({ length: 6 }, worker));
 }
 
-// Выполняется один раз при загрузке страницы: manifest → листинг папок → фоновый перебор
 async function discoverAudioPools() {
   const manifest = await loadManifest();
   await Promise.all(Object.entries(AUDIO_CATEGORIES).map(async ([key, category]) => {
     let list = manifest[key];
     if (!list.length) list = (await Promise.all(category.folders.map(listFolderAudios))).flat();
     if (list.length) setAudioPool(key, list);
-    else probePoolAudios(key); // без await
+    else probePoolAudios(key);
   }));
 }
 
@@ -733,10 +716,8 @@ function pickEndPhrase() {
   return { text, audio: audioUrl };
 }
 
-// Один плеер на всю озвучку: после первого запуска по нажатию браузеры (особенно iOS)
-// позволяют ему играть и реплики по таймеру
 const voicePlayer = new Audio();
-let voiceToken = 0; // отсекает запоздалые события от прерванных реплик
+let voiceToken = 0;
 
 function clearCurrentVoicePlayback() {
   voiceToken += 1;
@@ -748,6 +729,7 @@ function clearCurrentVoicePlayback() {
     currentAudio.onended = null;
     currentAudio.onerror = null;
     currentAudio.onplaying = null;
+    currentAudio.onloadedmetadata = null;
     currentAudio.pause();
     currentAudio = null;
   }
@@ -755,14 +737,14 @@ function clearCurrentVoicePlayback() {
     try { window.speechSynthesis.cancel(); } catch (_) {}
   }
   answerAudioPlaying = false;
+  answerVoiceActive = false;
   voiceChannel = 'none';
   game.isTalking = false;
 }
 
 function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
   const {
-    channel = 'general', // 'intro' | 'answer' | 'idle' | 'wrong' | 'end' | 'general'
-    interruptibleByAnswer = false
+    channel = 'general' // 'intro' | 'answer' | 'idle' | 'wrong' | 'end' | 'general'
   } = options;
 
   // Финальную фразу не перебивает ничего (новый стрим и стартовый экран останавливают её сами)
@@ -770,13 +752,8 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
     return false;
   }
 
-  // Когда идёт озвучка ответа на вопрос, перебить озвучку другими ответами нельзя
-  if (voiceChannel === 'answer' && answerAudioPlaying && channel === 'answer') {
-    return false;
-  }
-
-  // Если сейчас идёт неперебиваемый ответ на вопрос, другие фоновые/простойные реплики его не перебивают
-  if (voiceChannel === 'answer' && answerAudioPlaying && channel !== 'answer' && channel !== 'end') {
+  // Озвучку вопроса (правильного или неправильного) может перебить ТОЛЬКО финишная озвучка ('end')
+  if (answerVoiceActive && channel !== 'end') {
     return false;
   }
 
@@ -799,6 +776,7 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
   const tracksSilenceAfter = (channel !== 'end');
   if (isAnswerChannel) {
     answerAudioPlaying = true;
+    answerVoiceActive = true;
   }
 
   const token = voiceToken;
@@ -810,6 +788,7 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
     const finishedChannel = voiceChannel;
     if (finishedChannel === 'answer') {
       answerAudioPlaying = false;
+      answerVoiceActive = false;
     }
     voiceChannel = 'none';
     currentAudio = null;
@@ -826,40 +805,49 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
     }, 900);
   };
 
-  // Запасной таймаут durationMs: только если аудио не заиграло
-  const armFallback = () => {
+  const armFallback = (fallbackMs = durationMs) => {
     if (token !== voiceToken) return;
     clearTimeout(game.talkTimeout);
-    game.talkTimeout = setTimeout(finishTalking, durationMs);
+    game.talkTimeout = setTimeout(finishTalking, Math.max(500, fallbackMs));
   };
 
   if (audioUrl) {
     currentAudio = voicePlayer;
     voicePlayer.onended = finishTalking;
-    voicePlayer.onerror = armFallback;
+    voicePlayer.onerror = () => armFallback(durationMs);
+    voicePlayer.onloadedmetadata = () => {
+      if (token !== voiceToken) return;
+      if (Number.isFinite(voicePlayer.duration) && voicePlayer.duration > 0) {
+        armFallback(voicePlayer.duration * 1000 + 600);
+      }
+    };
     voicePlayer.onplaying = () => {
-      if (token === voiceToken) clearTimeout(game.talkTimeout);
+      if (token !== voiceToken) return;
+      if (Number.isFinite(voicePlayer.duration) && voicePlayer.duration > 0) {
+        armFallback(voicePlayer.duration * 1000 + 600);
+      } else {
+        clearTimeout(game.talkTimeout);
+      }
     };
     voicePlayer.src = audioUrl;
-    armFallback();
+    armFallback(Math.max(durationMs, 6000));
     const playPromise = voicePlayer.play();
     if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(armFallback);
+      playPromise.catch(() => armFallback(durationMs));
     }
   } else {
-    // Для стартовой реплики синтез речи не используем: только настоящий файл или текст
     if (channel !== 'intro' && 'speechSynthesis' in window) {
       try {
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = 'ru-RU';
         utter.rate = 1.05;
         utter.onend = finishTalking;
-        utter.onerror = armFallback;
+        utter.onerror = () => armFallback(durationMs);
         window.speechSynthesis.speak(utter);
         return true;
       } catch (_) {}
     }
-    armFallback();
+    armFallback(durationMs);
   }
   return true;
 }
@@ -898,7 +886,6 @@ function trimOverflowMessages() {
   }
 }
 
-// Сообщение добавляется внизу потока (column-reverse) и ступенчато вытесняет предыдущие вверх
 function spawnMessage() {
   const entry = getNextChatEntry();
   const hasAnswer = Boolean(entry && entry.answerRef && (entry.answerRef.text || entry.answerRef.audio));
@@ -939,7 +926,6 @@ function spawnMessage() {
     handleMessageClick(payload, el);
   });
 
-  // prepend в column-reverse ставит новое сообщение в самый низ
   chatStream.prepend(el);
   trimOverflowMessages();
 }
@@ -949,7 +935,6 @@ function handleMessageClick(msg, el) {
     el.parentNode.removeChild(el);
   }
 
-  // Любое нажатие игрока сбрасывает ожидание 6-секундной тишины
   waitingForSilenceAfterVoice = false;
   silenceTimerSec = 0;
 
@@ -958,26 +943,32 @@ function handleMessageClick(msg, el) {
     addXp(CONFIG.xpPerRight);
     setFatigue(game.fatigue - CONFIG.fatigueDropRight);
 
-    // Если предыдущий файл ответа ещё не закончился — новый старт озвучки ответа игнорируется,
-    // но само нажатие уже засчитано в статистику выше
-    if (voiceChannel === 'answer' && answerAudioPlaying) {
+    // Пока звучит озвучка прошлого вопроса, клик засчитан, но новая озвучка не запускается
+    if (answerVoiceActive) {
       return;
     }
 
     kamilaSpeak(msg.answerText, msg.answerAudio, 2200, {
-      channel: 'answer',
-      interruptibleByAnswer: false
+      channel: 'answer'
     });
   } else {
     if (game.shieldActive) {
       game.shieldActive = false;
-      kamilaSpeak('Щит спас от серого байта, красавчики!', null, 1500, { channel: 'general' });
+      if (!answerVoiceActive) {
+        kamilaSpeak('Щит спас от серого байта, красавчики!', null, 1500, { channel: 'general' });
+      }
       return;
     }
     const wrongReply = WRONG_RESPONSES[Math.floor(Math.random() * WRONG_RESPONSES.length)];
     const wrongAudio = pickRandomWrongAudio();
     setFatigue(game.fatigue + CONFIG.fatigueGainWrong);
-    kamilaSpeak(wrongReply, wrongAudio, 2000, { channel: 'wrong' });
+
+    // Пока звучит озвучка прошлого вопроса, клик засчитан, но новая озвучка не запускается
+    if (answerVoiceActive) {
+      return;
+    }
+
+    kamilaSpeak(wrongReply, wrongAudio, 2000, { channel: 'answer' });
   }
 }
 
@@ -1204,13 +1195,11 @@ function restartStream() {
   silenceTimerSec = 0;
   waitingForSilenceAfterVoice = false;
 
-  // Всё синхронно, прямо в обработчике нажатия: так браузер разрешает звук
   game.running = true;
   game.lastFrameTime = performance.now();
   const startPhrase = pickStartPhrase();
   kamilaSpeak(startPhrase.text, startPhrase.audio, startPhrase.durationMs, {
-    channel: 'intro',
-    interruptibleByAnswer: true
+    channel: 'intro'
   });
   spawnMessage();
 }
@@ -1224,8 +1213,6 @@ function gameLoop(now) {
     game.elapsedSec += dt;
     if (slowTimer > 0) { slowTimer -= dt; if (slowTimer <= 0) slowMultiplier = 1; }
 
-    // Если вступительный файл или ответ на вопрос закончился и игрок ничего не жмёт 6 сек —
-    // рандомно включаем файл из папки idle
     if (waitingForSilenceAfterVoice && !game.isTalking) {
       silenceTimerSec += dt;
       if (silenceTimerSec >= (CONFIG.idleDelaySec || 6.0)) {
@@ -1236,12 +1223,8 @@ function gameLoop(now) {
       }
     }
 
-    // Усталость копится сама собой: от 0 до 100 за 50 секунд без действий
     setFatigue(game.fatigue + CONFIG.passiveFatiguePerSec * dt);
-
-    // Зрители обновляются раз в секунду с микроколебаниями и общим ростом
     stepViewers(dt);
-
     updateCooldownsUi(dt);
     updateHudCounters();
 
@@ -1263,7 +1246,6 @@ function gameLoop(now) {
   showStartScreen();
   requestAnimationFrame(gameLoop);
 
-  // Кнопка старта ждёт только JSON и список аудио (с таймаутами)
   const startBtn = document.getElementById('startStreamBtn');
   const startLabel = startBtn.textContent;
   startBtn.disabled = true;
