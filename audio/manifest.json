@@ -1,0 +1,22 @@
+{
+  "start": [
+    "test1.ogg",
+    "test2.ogg",
+    "test3.ogg"
+  ],
+  "end": [
+    "test1.ogg",
+    "test2.ogg",
+    "test3.ogg"
+  ],
+  "silence": [
+    "test1.ogg",
+    "test2.ogg",
+    "test3.ogg"
+  ],
+  "wrong": [
+    "test1.ogg",
+    "test2.ogg",
+    "test3.ogg"
+  ]
+}

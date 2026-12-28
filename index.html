@@ -13,21 +13,7 @@
     <div id="locationBg"></div>
     <div id="kamilaContainer">
       <img id="kamilaSprite" alt="Камила" />
-      <svg id="kamilaSvg" viewBox="0 0 240 420" preserveAspectRatio="xMidYMin slice">
-        <path id="svgHairBack" d="M52 72 C48 160, 44 290, 40 420 L200 420 C196 290, 192 160, 188 72 C175 28, 65 28, 52 72 Z" fill="#2b1b3d" />
-        <path id="svgOutfit" d="M35 235 C35 192, 76 175, 120 175 C164 175, 205 192, 205 235 L218 420 L22 420 Z" fill="#4c1d95" />
-        <rect x="103" y="142" width="34" height="42" rx="12" fill="#f5cba7" />
-        <ellipse cx="120" cy="102" rx="48" ry="56" fill="#f8d5b8" />
-        <path id="svgBangs" d="M72 92 C78 46, 162 46, 168 92 C154 74, 134 70, 120 82 C106 70, 86 74, 72 92 Z" fill="#3b2354" />
-        <g id="svgCostumeExtras"></g>
-        <g id="svgEyes">
-          <ellipse cx="99" cy="102" rx="8" ry="6" fill="#1e1b4b" />
-          <circle cx="97" cy="100" r="2.2" fill="#ffffff" />
-          <ellipse cx="141" cy="102" rx="8" ry="6" fill="#1e1b4b" />
-          <circle cx="139" cy="100" r="2.2" fill="#ffffff" />
-        </g>
-        <ellipse id="svgMouth" cx="120" cy="128" rx="8" ry="3.5" fill="#9f1239" />
-      </svg>
+
     </div>
   </div>
 
@@ -93,6 +79,16 @@
     </div>
     <div id="chatViewport">
       <div id="chatStream"></div>
+    </div>
+  </div>
+
+
+  <!-- Экран загрузки стартовой озвучки и спрайта Камилы -->
+  <div id="loadingScreen" class="screen-overlay">
+    <div class="start-card">
+      <div class="start-badge">ПОДГОТОВКА ЭФИРА</div>
+      <h2 class="start-title">Загрузка Камилы…</h2>
+      <p class="start-sub" id="loadingStatusText">Загружаем спрайт и стартовую озвучку…</p>
     </div>
   </div>
 

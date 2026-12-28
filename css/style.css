@@ -57,12 +57,6 @@ html, body {
   display: none;
 }
 
-#kamilaSvg {
-  width: 100%;
-  height: 100%;
-  max-width: 520px;
-}
-
 /* Верхний HUD */
 #topHud {
   position: fixed;
@@ -292,8 +286,8 @@ html, body {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 44vh;
-  min-height: 140px;
+  height: max(25vh, 180px); /* ~3 строки чата */
+  min-height: 90px;
   max-height: 86vh;
   z-index: 15;
   background: var(--chat-bg);
@@ -737,4 +731,20 @@ body.stream-inactive #speechBubble {
 
 .modal-card {
   background: #0f172a;
+}
+
+/* Экран загрузки */
+#loadingScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 6000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: radial-gradient(circle at 50% 25%, #1e1b4b 0%, #0b0f19 65%, #06080d 100%);
+}
+
+#loadingScreen.active {
+  display: flex;
 }
