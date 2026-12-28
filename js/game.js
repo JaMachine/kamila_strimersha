@@ -185,12 +185,14 @@ const WRONG_RESPONSES = [
 ];
 
 const COSTUMES = [
-  { id: 'standard', name: 'Домашний', desc: 'Уютный домашний образ без лишнего пафоса.', xpCost: 0, starsCost: 0 },
-  { id: 'succubus', name: 'Суккуб', desc: 'Тёмно-алый акцент и драма для чата.', xpCost: 90, starsCost: 25 },
-  { id: 'catgirl', name: 'Кошкодевочка', desc: 'Ушки на месте, мяу по настроению.', xpCost: 140, starsCost: 40 },
-  { id: 'larpmila', name: 'Ларпмила', desc: 'Легендарный постироничный ЛАРП-образ.', xpCost: 220, starsCost: 75 },
-  { id: 'altushka', name: 'Альтушка', desc: 'Тёмный альтернативный вайб и характер.', xpCost: 340, starsCost: 120 },
-  { id: 'clown', name: 'Демон ларпа', desc: 'Элитный финальный образ для тех, кто прошёл всё.', xpCost: 650, starsCost: 250 }
+  { id: 'standard', name: 'Домашний', desc: 'Уютный домашний образ без лишнего пафоса.', xpCost: 0, starsCost: 0, avatar: 'drawable/avatar/kamila_idle.png' },
+  { id: 'succubus', name: 'Суккуб', desc: 'Тёмно-алый акцент и драма для чата.', xpCost: 90, starsCost: 25, avatar: 'drawable/avatar/costume_succubus.png' },
+  { id: 'catgirl', name: 'Кошкодевочка', desc: 'Ушки на месте, мяу по настроению.', xpCost: 140, starsCost: 40, avatar: 'drawable/avatar/costume_catgirl.png' },
+  { id: 'larpmila', name: 'Ларпмила', desc: 'Легендарный постироничный ЛАРП-образ.', xpCost: 220, starsCost: 75, avatar: 'drawable/avatar/costume_larpmila.png' },
+  { id: 'altushka', name: 'Альтушка', desc: 'Тёмный альтернативный вайб и характер.', xpCost: 340, starsCost: 120, avatar: 'drawable/avatar/costume_altushka.png' },
+  { id: 'hacker', name: 'Хакер', desc: 'Неоновый терминал, капюшон и взлом эфира.', xpCost: 480, starsCost: 180, avatar: 'drawable/avatar/costume_hacker.png' },
+  { id: 'clown', name: 'Арлекин', desc: 'Элитный финальный образ для тех, кто прошёл всё.', xpCost: 650, starsCost: 250, avatar: 'drawable/avatar/costume_harlequin.png' },
+  { id: 'pioneer', name: 'Пионерка', desc: 'Особый образ.', lockedOnly: true, avatar: 'drawable/avatar/costume_pioneer.png' }
 ];
 
 // Пул стартовых фраз (длительность ~15–25 сек; звучит, пока не перебьёт ответ на вопрос)
@@ -229,6 +231,21 @@ const LOCATIONS = [
   { id: 'closet', name: 'Шкаф', desc: 'Открывается за каплю опыта. Тесно, но атмосферно.', xpCost: 15, starsCost: 10, bgStyle: 'linear-gradient(180deg, #3f2e21 0%, #1f1610 60%, #0c0907 100%)' },
   { id: 'astana', name: 'Набережная Астаны', desc: 'Самая дорогая локация — вид на закат и простор.', xpCost: 500, starsCost: 199, bgStyle: 'linear-gradient(180deg, #1d4ed8 0%, #7c3aed 48%, #f59e0b 85%, #1e293b 100%)' }
 ];
+
+function formatClassWord(n) {
+  const abs = Math.abs(Math.trunc(Number(n) || 0));
+  const lastTwo = abs % 100;
+  if (lastTwo >= 11 && lastTwo <= 14) return 'классов';
+  const lastOne = abs % 10;
+  if (lastOne === 1) return 'класс';
+  if (lastOne >= 2 && lastOne <= 4) return 'класса';
+  return 'классов';
+}
+
+function formatClasses(n) {
+  const val = Math.trunc(Number(n) || 0);
+  return `${val.toLocaleString('ru-RU')} ${formatClassWord(val)}`;
+}
 
 const STORAGE_KEY = 'stream_sim_kamila_save_v3';
 
@@ -801,7 +818,9 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
     }
 
     setTimeout(() => {
-      if (!game.isTalking) speechBubble.classList.remove('visible');
+      if (!game.isTalking && !(voiceChannel === 'end' && game.isTalking)) {
+        speechBubble.classList.remove('visible');
+      }
     }, 900);
   };
 
@@ -865,14 +884,15 @@ function setFatigue(val) {
 }
 
 function addXp(amount) {
-  saveData.xp += amount;
-  game.earnedXp += amount;
+  const clean = Math.max(0, Math.trunc(Number(amount) || 0));
+  saveData.xp = Math.max(0, saveData.xp + clean);
+  game.earnedXp += clean;
   persistSave();
   updateHudCounters();
 }
 
 function updateHudCounters() {
-  xpDisplay.textContent = saveData.xp + ' XP';
+  xpDisplay.textContent = formatClasses(saveData.xp);
   const mins = String(Math.floor(game.elapsedSec / 60)).padStart(2, '0');
   const secs = String(Math.floor(game.elapsedSec % 60)).padStart(2, '0');
   timerDisplay.textContent = `${mins}:${secs}`;
@@ -940,7 +960,13 @@ function handleMessageClick(msg, el) {
 
   if (msg.isColored) {
     answeredClicksCount += 1;
-    addXp(CONFIG.xpPerRight);
+    answerStreak += 1;
+    streakMultiplier = getNextStreakMultiplier(streakMultiplier, answerStreak);
+    canDoubleCurrentStage = true;
+    const baseReward = randomInt(30, 99);
+    const totalReward = Math.max(1, Math.round(baseReward * streakMultiplier));
+    addXp(totalReward);
+    updateComboUi();
     setFatigue(game.fatigue - CONFIG.fatigueDropRight);
 
     // Пока звучит озвучка прошлого вопроса, клик засчитан, но новая озвучка не запускается
@@ -952,6 +978,10 @@ function handleMessageClick(msg, el) {
       channel: 'answer'
     });
   } else {
+    answerStreak = 0;
+    streakMultiplier = 1.0;
+    canDoubleCurrentStage = false;
+    updateComboUi();
     if (game.shieldActive) {
       game.shieldActive = false;
       if (!answerVoiceActive) {
@@ -969,6 +999,48 @@ function handleMessageClick(msg, el) {
     }
 
     kamilaSpeak(wrongReply, wrongAudio, 2000, { channel: 'answer' });
+  }
+}
+
+let answerStreak = 0;
+let streakMultiplier = 1.0;
+let passiveClassTickAccum = 0;
+let canDoubleCurrentStage = false;
+
+function getNextStreakMultiplier(currentMult, streakCount) {
+  if (streakCount <= 1) return 1.1;
+  return Number((currentMult * 1.1).toFixed(2));
+}
+
+function doubleStreakMultiplier() {
+  if (!canDoubleCurrentStage || streakMultiplier <= 1.0) return;
+  streakMultiplier = Number((streakMultiplier * 2).toFixed(2));
+  canDoubleCurrentStage = false;
+  updateComboUi();
+}
+
+function updateComboUi() {
+  const banner = document.getElementById('comboBanner');
+  const multText = document.getElementById('comboMultText');
+  const doubleBtn = document.getElementById('doubleMultBtn');
+  if (!banner || !multText || !doubleBtn) return;
+  if (answerStreak > 0 || streakMultiplier > 1.0) {
+    banner.style.display = 'flex';
+    multText.textContent = `Серия: ${answerStreak} | Множитель: x${streakMultiplier}`;
+    doubleBtn.style.display = canDoubleCurrentStage ? 'inline-block' : 'none';
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+function stepPassiveClasses(dt) {
+  passiveClassTickAccum += dt;
+  while (passiveClassTickAccum >= 1.0) {
+    passiveClassTickAccum -= 1.0;
+    const bonus = randomInt(0, 3);
+    if (bonus > 0) {
+      addXp(bonus);
+    }
   }
 }
 
@@ -1002,7 +1074,7 @@ function triggerAutoAnswer() {
     coloredEl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   } else {
     addXp(5);
-    kamilaSpeak('Цветных вопросов нет, но 5 XP на авто-пилоте залутала!', null, 1600);
+    kamilaSpeak(`Цветных вопросов нет, но ${formatClasses(5)} на авто-пилоте залутала!`, null, 1600);
   }
 }
 
@@ -1036,23 +1108,36 @@ chatResizeHandle.addEventListener('pointermove', (e) => {
 chatResizeHandle.addEventListener('pointerup', () => { isResizingChat = false; });
 chatResizeHandle.addEventListener('pointercancel', () => { isResizingChat = false; });
 
+function updateStartAvatar() {
+  const img = document.getElementById('startAvatarImg');
+  if (!img) return;
+  const costume = COSTUMES.find(c => c.id === saveData.equippedCostume) || COSTUMES[0];
+  const targetSrc = costume.avatar || CONFIG.sprites.idle;
+  img.style.display = 'block';
+  img.src = targetSrc;
+}
+
 function syncStartXpBadge() {
-  if (startXpBadge) startXpBadge.textContent = `Баланс: ${saveData.xp} XP`;
+  if (startXpBadge) startXpBadge.textContent = `Баланс: ${formatClasses(saveData.xp)}`;
 }
 
 function showStartScreen() {
+  const keepEndAudio = (voiceChannel === 'end' && game.isTalking);
   game.mode = 'start';
   game.running = false;
-  clearCurrentVoicePlayback();
+  if (!keepEndAudio) {
+    clearCurrentVoicePlayback();
+    speechBubble.classList.remove('visible');
+  }
   waitingForSilenceAfterVoice = false;
   silenceTimerSec = 0;
-  speechBubble.classList.remove('visible');
   chatStream.innerHTML = '';
   document.body.classList.remove('stream-ended');
   document.body.classList.add('stream-inactive');
   gameOverModal.classList.remove('open');
   wardrobeModal.classList.remove('open');
   syncStartXpBadge();
+  updateStartAvatar();
   startScreen.classList.add('active');
 }
 
@@ -1076,7 +1161,8 @@ function closeWardrobe() {
     game.mode = 'gameover';
     gameOverModal.classList.add('open');
   } else {
-    showStartScreen();
+    updateStartAvatar();
+  showStartScreen();
   }
 }
 
@@ -1101,44 +1187,139 @@ function buyWithStarsPlaceholder(kind, itemId, starsCost) {
     if (!saveData.unlockedLocations.includes(itemId)) saveData.unlockedLocations.push(itemId);
     saveData.equippedLocation = itemId;
   }
-  persistSave(); applyAppearance(); renderWardrobe();
+  persistSave(); applyAppearance(); updateStartAvatar(); renderWardrobe();
   kamilaSpeak(`Демо-оплата ${starsCost} ⭐ прошла — образ обновлён!`, null, 1800);
 }
 
 function equipItem(kind, itemId) {
   if (kind === 'costume') saveData.equippedCostume = itemId;
   else saveData.equippedLocation = itemId;
-  persistSave(); applyAppearance(); renderWardrobe();
+  persistSave(); applyAppearance(); updateStartAvatar(); renderWardrobe();
+}
+
+let openDropdownSection = null;
+let lastPromoMessage = '';
+
+function toggleOptionsDropdown(sectionName) {
+  openDropdownSection = (openDropdownSection === sectionName) ? null : sectionName;
+  renderWardrobe();
+}
+
+function handleLockedPioneerClick() {
+  lastPromoMessage = 'Персонаж заблокирован';
+  renderWardrobe();
+}
+
+function applyPromoCode() {
+  const input = document.getElementById('promoCodeInput');
+  if (!input) return;
+  const code = input.value.trim().toLowerCase();
+  if (!code) {
+    lastPromoMessage = 'Введите промокод';
+    renderWardrobe();
+    return;
+  }
+  if (code === 'ларп') {
+    saveData.xp = Math.max(0, saveData.xp + 1000);
+    lastPromoMessage = `Промокод «ЛАРП» активирован: +${formatClasses(1000)}!`;
+  } else if (code === 'императрица') {
+    saveData.xp = 999999999999;
+    lastPromoMessage = `Промокод «ИМПЕРАТРИЦА» активирован: баланс ${formatClasses(999999999999)}!`;
+  } else if (code === 'лох') {
+    saveData.xp = 0;
+    lastPromoMessage = `Промокод «ЛОХ» активирован: баланс ${formatClasses(0)}.`;
+  } else {
+    lastPromoMessage = 'Неизвестный промокод';
+  }
+  persistSave();
+  updateHudCounters();
+  syncStartXpBadge();
+  renderWardrobe();
 }
 
 function renderWardrobe() {
-  wardrobeXp.textContent = `Баланс: ${saveData.xp} XP`;
-  let html = '<div class="section-label">Личность</div>';
+  wardrobeXp.textContent = `Баланс: ${formatClasses(saveData.xp)}`;
+
+  let personalityItemsHtml = '';
   for (const c of COSTUMES) {
+    if (c.lockedOnly) {
+      personalityItemsHtml += `
+        <div class="item-card locked-card">
+          <div>
+            <div class="item-name">${c.name}</div>
+            <div class="item-desc">${c.desc}</div>
+          </div>
+          <div class="item-actions">
+            <button class="act-btn btn-locked" type="button" onclick="handleLockedPioneerClick()">🔒 Заблокировано</button>
+          </div>
+        </div>`;
+      continue;
+    }
+
     const unlocked = saveData.unlockedCostumes.includes(c.id);
     const equipped = saveData.equippedCostume === c.id;
     let buttonsHtml = '';
-    if (equipped) buttonsHtml = `<button class="act-btn btn-equipped" type="button" disabled>✓ Надет</button>`;
-    else if (unlocked) buttonsHtml = `<button class="act-btn btn-equip" type="button" onclick="equipItem('costume', '${c.id}')">Надеть</button>`;
-    else {
-      const canAffordXp = saveData.xp >= c.xpCost;
-      buttonsHtml = `<button class="act-btn btn-xp" type="button" ${canAffordXp ? '' : 'disabled'} onclick="buyWithXp('costume', '${c.id}', ${c.xpCost})">${c.xpCost} XP</button><button class="act-btn btn-stars" type="button" onclick="buyWithStarsPlaceholder('costume', '${c.id}', ${c.starsCost})">${c.starsCost} ⭐</button>`;
+    if (equipped) {
+      buttonsHtml = `<button class="act-btn btn-equipped" type="button" disabled>✓ Надет</button>`;
+    } else if (unlocked) {
+      buttonsHtml = `<button class="act-btn btn-equip" type="button" onclick="equipItem('costume', '${c.id}'); openDropdownSection = null; renderWardrobe();">Надеть</button>`;
+    } else {
+      const canAfford = saveData.xp >= c.xpCost;
+      buttonsHtml = `
+        <button class="act-btn btn-xp" type="button" ${canAfford ? '' : 'disabled'} onclick="buyWithXp('costume', '${c.id}', ${c.xpCost}); openDropdownSection = null; renderWardrobe();">${formatClasses(c.xpCost)}</button>
+        <button class="act-btn btn-stars" type="button" onclick="buyWithStarsPlaceholder('costume', '${c.id}', ${c.starsCost}); openDropdownSection = null; renderWardrobe();">${c.starsCost} ⭐</button>`;
     }
-    html += `<div class="item-card ${equipped ? 'equipped' : ''}"><div><div class="item-name">${c.name}</div><div class="item-desc">${c.desc}</div></div><div class="item-actions">${buttonsHtml}</div></div>`;
+    personalityItemsHtml += `<div class="item-card ${equipped ? 'equipped' : ''}"><div><div class="item-name">${c.name}</div><div class="item-desc">${c.desc}</div></div><div class="item-actions">${buttonsHtml}</div></div>`;
   }
-  html += '<div class="section-label">Локации стрима</div>';
+
+  let locationItemsHtml = '';
   for (const l of LOCATIONS) {
     const unlocked = saveData.unlockedLocations.includes(l.id);
     const equipped = saveData.equippedLocation === l.id;
     let buttonsHtml = '';
-    if (equipped) buttonsHtml = `<button class="act-btn btn-equipped" type="button" disabled>✓ Выбрана</button>`;
-    else if (unlocked) buttonsHtml = `<button class="act-btn btn-equip" type="button" onclick="equipItem('location', '${l.id}')">Выбрать</button>`;
-    else {
-      const canAffordXp = saveData.xp >= l.xpCost;
-      buttonsHtml = `<button class="act-btn btn-xp" type="button" ${canAffordXp ? '' : 'disabled'} onclick="buyWithXp('location', '${l.id}', ${l.xpCost})">${l.xpCost} XP</button><button class="act-btn btn-stars" type="button" onclick="buyWithStarsPlaceholder('location', '${l.id}', ${l.starsCost})">${l.starsCost} ⭐</button>`;
+    if (equipped) {
+      buttonsHtml = `<button class="act-btn btn-equipped" type="button" disabled>✓ Выбрана</button>`;
+    } else if (unlocked) {
+      buttonsHtml = `<button class="act-btn btn-equip" type="button" onclick="equipItem('location', '${l.id}'); openDropdownSection = null; renderWardrobe();">Выбрать</button>`;
+    } else {
+      const canAfford = saveData.xp >= l.xpCost;
+      buttonsHtml = `
+        <button class="act-btn btn-xp" type="button" ${canAfford ? '' : 'disabled'} onclick="buyWithXp('location', '${l.id}', ${l.xpCost}); openDropdownSection = null; renderWardrobe();">${formatClasses(l.xpCost)}</button>
+        <button class="act-btn btn-stars" type="button" onclick="buyWithStarsPlaceholder('location', '${l.id}', ${l.starsCost}); openDropdownSection = null; renderWardrobe();">${l.starsCost} ⭐</button>`;
     }
-    html += `<div class="item-card ${equipped ? 'equipped' : ''}"><div><div class="item-name">${l.name}</div><div class="item-desc">${l.desc}</div></div><div class="item-actions">${buttonsHtml}</div></div>`;
+    locationItemsHtml += `<div class="item-card ${equipped ? 'equipped' : ''}"><div><div class="item-name">${l.name}</div><div class="item-desc">${l.desc}</div></div><div class="item-actions">${buttonsHtml}</div></div>`;
   }
+
+  const isPersonalityOpen = openDropdownSection === 'personality';
+  const isLocationOpen = openDropdownSection === 'location';
+
+  const html = `
+    <div class="dropdown-section ${isPersonalityOpen ? 'open' : ''}">
+      <button class="dropdown-toggle-btn" type="button" onclick="toggleOptionsDropdown('personality')">
+        <span>Личность</span>
+        <span>${isPersonalityOpen ? '▲' : '▼'}</span>
+      </button>
+      <div class="dropdown-panel">${personalityItemsHtml}</div>
+    </div>
+
+    <div class="dropdown-section ${isLocationOpen ? 'open' : ''}">
+      <button class="dropdown-toggle-btn" type="button" onclick="toggleOptionsDropdown('location')">
+        <span>Локация</span>
+        <span>${isLocationOpen ? '▲' : '▼'}</span>
+      </button>
+      <div class="dropdown-panel">${locationItemsHtml}</div>
+    </div>
+
+    <div class="promo-box">
+      <div class="section-label" style="margin:0 0 4px;">Ввести промокод</div>
+      <div class="promo-row">
+        <input id="promoCodeInput" class="promo-input" type="text" placeholder="Введите промокод..." autocomplete="off" />
+        <button id="promoApplyBtn" class="promo-apply-btn" type="button" onclick="applyPromoCode()">Применить</button>
+      </div>
+      <div id="promoStatusText" class="promo-status">${lastPromoMessage}</div>
+    </div>
+  `;
+
   wardrobeBody.innerHTML = html;
 }
 
@@ -1158,8 +1339,8 @@ function triggerGameOver() {
   const mins = String(Math.floor(game.elapsedSec / 60)).padStart(2, '0');
   const secs = String(Math.floor(game.elapsedSec % 60)).padStart(2, '0');
   document.getElementById('finalTime').textContent = `${mins}:${secs}`;
-  document.getElementById('finalEarnedXp').textContent = `+${game.earnedXp} XP`;
-  document.getElementById('finalTotalXp').textContent = `Всего XP на балансе: ${saveData.xp}`;
+  document.getElementById('finalEarnedXp').textContent = `+${formatClasses(game.earnedXp)}`;
+  document.getElementById('finalTotalXp').textContent = `Всего на балансе: ${formatClasses(saveData.xp)}`;
   const endPhrase = pickEndPhrase();
   document.getElementById('gameOverQuote').textContent = `«${endPhrase.text}»`;
   kamilaSpeak(endPhrase.text, endPhrase.audio, 2600, { channel: 'end' });
@@ -1168,6 +1349,9 @@ function triggerGameOver() {
 
 function restartStream() {
   startScreen.classList.remove('active');
+  if (chatPanel) {
+    chatPanel.style.height = '';
+  }
   gameOverModal.classList.remove('open');
   wardrobeModal.classList.remove('open');
   document.body.classList.remove('stream-ended');
@@ -1188,6 +1372,7 @@ function restartStream() {
   game.spawnTimer = getSpawnIntervalSec(0); game.shieldActive = false;
   game.cooldowns = { slow: 0, calm: 0, shield: 0, auto: 0 };
   slowMultiplier = 1; slowTimer = 0;
+  answerStreak = 0; streakMultiplier = 1.0; canDoubleCurrentStage = false; passiveClassTickAccum = 0; updateComboUi();
   setFatigue(0); updateHudCounters(); updateViewersUi(); updateCooldownsUi(0);
 
   clearCurrentVoicePlayback();
@@ -1223,6 +1408,7 @@ function gameLoop(now) {
       }
     }
 
+    stepPassiveClasses(dt);
     setFatigue(game.fatigue + CONFIG.passiveFatiguePerSec * dt);
     stepViewers(dt);
     updateCooldownsUi(dt);

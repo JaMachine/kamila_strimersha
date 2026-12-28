@@ -8,16 +8,13 @@
 </head>
 <body>
 
-  <!-- Полноэкранная сцена: локация + Камила -->
   <div id="stageLayer">
     <div id="locationBg"></div>
     <div id="kamilaContainer">
       <img id="kamilaSprite" alt="Камила" />
-
     </div>
   </div>
 
-  <!-- Верхний HUD -->
   <div id="topHud">
     <div class="hud-box live-timer">
       <span class="live-dot"></span>
@@ -35,18 +32,21 @@
     </div>
 
     <div class="hud-right">
-      <div class="xp-badge" id="xpDisplay">0 XP</div>
+      <div class="xp-badge" id="xpDisplay">0 классов</div>
       <button class="wardrobe-btn" id="openWardrobeBtn" type="button">⚙️ Опции</button>
     </div>
   </div>
 
-  <!-- Плашка голоса / ответа Камилы -->
+  <div id="comboBanner" class="combo-banner" style="display:none; position:fixed; top:66px; left:12px; right:80px; z-index:21;">
+    <span id="comboMultText">Серия: 0 | Множитель: x1</span>
+    <button id="doubleMultBtn" class="double-mult-btn" type="button" onclick="doubleStreakMultiplier()">Удвоить x2</button>
+  </div>
+
   <div id="speechBubble">
     <div id="speechTag">КАМИЛА В ЭФИРЕ</div>
     <div id="speechText"></div>
   </div>
 
-  <!-- Фиксированные бирюзовые кнопки спецэффектов справа -->
   <div id="effectsDock">
     <button class="fx-btn" id="fxSlowBtn" type="button" title="Замедлить чат">
       <span class="fx-icon">🐢</span>
@@ -70,7 +70,6 @@
     </button>
   </div>
 
-  <!-- Нижнее окно чата с регулируемой высотой -->
   <div id="chatPanel">
     <div id="chatResizeHandle" title="Потяни вверх или вниз">
       <span class="handle-meta">ЧАТ СТРИМА</span>
@@ -82,8 +81,6 @@
     </div>
   </div>
 
-
-  <!-- Экран загрузки стартовой озвучки и спрайта Камилы -->
   <div id="loadingScreen" class="screen-overlay">
     <div class="start-card">
       <div class="start-badge">ПОДГОТОВКА ЭФИРА</div>
@@ -92,25 +89,26 @@
     </div>
   </div>
 
-  <!-- Стартовый экран -->
   <div id="startScreen" class="screen-overlay active">
     <div class="start-card">
       <div class="start-badge">ЭФИРНЫЙ СИМУЛЯТОР</div>
+      <div class="start-avatar-box">
+        <img id="startAvatarImg" src="drawable/avatar/kamila_idle.png" alt="Аватарка Камилы" onerror="this.style.display='none'" />
+      </div>
       <h1 class="start-title">Стрим Камилы</h1>
       <p class="start-sub">Следи за чатом, отвечай на вопросы и не дай усталости дойти до 100%.</p>
-      <div class="start-xp-pill" id="startXpBadge">Баланс: 0 XP</div>
+      <div class="start-xp-pill" id="startXpBadge">Баланс: 0 классов</div>
       <button class="restart-big-btn" id="startStreamBtn" type="button">▶ Начать стрим</button>
       <button class="secondary-big-btn" id="startOptionsBtn" type="button">⚙️ Опции</button>
     </div>
   </div>
 
-  <!-- Модальное окно: Гардероб и локации -->
   <div class="modal-backdrop" id="wardrobeModal">
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <div class="modal-title">Опции: гардероб и локации</div>
-          <div style="font-size: 12px; color: #fde047; font-weight: 700;" id="wardrobeXp">Баланс: 0 XP</div>
+          <div class="modal-title">Опции</div>
+          <div style="font-size: 12px; color: #fde047; font-weight: 700;" id="wardrobeXp">Баланс: 0 классов</div>
         </div>
         <button class="close-btn" id="closeWardrobeBtn" type="button">✕ Закрыть</button>
       </div>
@@ -118,7 +116,6 @@
     </div>
   </div>
 
-  <!-- Модальное окно: Конец стрима -->
   <div class="modal-backdrop" id="gameOverModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -133,11 +130,11 @@
             <div class="stat-lbl">Время стрима</div>
           </div>
           <div class="stat-box">
-            <div class="stat-num" id="finalEarnedXp">+0 XP</div>
+            <div class="stat-num" id="finalEarnedXp">+0 классов</div>
             <div class="stat-lbl">Заработано за стрим</div>
           </div>
         </div>
-        <div style="font-size: 12px; color: #94a3b8; margin-bottom: 14px;" id="finalTotalXp">Всего XP на балансе: 0</div>
+        <div style="font-size: 12px; color: #94a3b8; margin-bottom: 14px;" id="finalTotalXp">Всего на балансе: 0 классов</div>
         <button class="restart-big-btn" id="restartStreamBtn" type="button">▶ Начать новый стрим</button>
         <button class="secondary-big-btn" id="backToStartBtn" type="button">🏠 На стартовый экран</button>
       </div>

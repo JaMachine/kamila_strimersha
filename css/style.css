@@ -25,7 +25,6 @@ html, body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
 }
 
-/* Полноэкранный фон локации + Камила */
 #stageLayer {
   position: fixed;
   inset: 0;
@@ -57,7 +56,6 @@ html, body {
   display: none;
 }
 
-/* Верхний HUD */
 #topHud {
   position: fixed;
   top: 0;
@@ -174,7 +172,6 @@ html, body {
   transform: scale(0.96);
 }
 
-/* Фиксированные бирюзовые кнопки спецэффектов справа */
 #effectsDock {
   position: fixed;
   top: 74px;
@@ -249,7 +246,6 @@ html, body {
   display: flex;
 }
 
-/* Плашка реплики Камилы */
 #speechBubble {
   position: fixed;
   top: 74px;
@@ -280,13 +276,12 @@ html, body {
   margin-bottom: 2px;
 }
 
-/* Нижнее окно чата с регулируемой высотой */
 #chatPanel {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
-  height: max(25vh, 180px); /* ~3 строки чата */
+  height: max(25vh, 180px);
   min-height: 90px;
   max-height: 86vh;
   z-index: 15;
@@ -328,7 +323,6 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Сообщения появляются снизу и вытесняют предыдущие вверх шагами */
 #chatViewport {
   position: relative;
   flex: 1;
@@ -437,12 +431,11 @@ html, body {
   color: #cbd5e1;
 }
 
-/* Модальные окна: Гардероб и Конец стрима */
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(2, 6, 23, 0.84);
+  background: #050811;
   backdrop-filter: blur(6px);
   display: none;
   align-items: center;
@@ -648,8 +641,6 @@ html, body {
   cursor: pointer;
 }
 
-
-/* Стартовый экран */
 #startScreen {
   position: fixed;
   inset: 0;
@@ -715,7 +706,6 @@ html, body {
   border: 1px solid rgba(250, 204, 21, 0.4);
 }
 
-/* Когда стрим не активен (стартовый экран или окно результатов) — скрываем стрим-слой */
 body.stream-inactive #stageLayer,
 body.stream-inactive #topHud,
 body.stream-inactive #chatPanel,
@@ -724,16 +714,6 @@ body.stream-inactive #speechBubble {
   display: none !important;
 }
 
-/* Плотный фон модалок без просвечивания */
-.modal-backdrop {
-  background: #050811;
-}
-
-.modal-card {
-  background: #0f172a;
-}
-
-/* Экран загрузки */
 #loadingScreen {
   position: fixed;
   inset: 0;
@@ -747,4 +727,138 @@ body.stream-inactive #speechBubble {
 
 #loadingScreen.active {
   display: flex;
+}
+
+/* Новые стили: аватарка на старте, выпадающие меню, промокоды, удвоение множителя */
+.start-avatar-box {
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 12px;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 2px solid rgba(34, 211, 238, 0.55);
+  background: rgba(30, 41, 59, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+}
+
+#startAvatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.dropdown-section {
+  margin-bottom: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.72);
+  overflow: hidden;
+}
+
+.dropdown-toggle-btn {
+  width: 100%;
+  padding: 11px 14px;
+  border: none;
+  background: rgba(30, 41, 59, 0.85);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.dropdown-panel {
+  display: none;
+  padding: 10px;
+}
+
+.dropdown-section.open .dropdown-panel {
+  display: block;
+}
+
+.locked-card {
+  opacity: 0.82;
+}
+
+.btn-locked {
+  background: rgba(100, 116, 139, 0.35);
+  color: #e2e8f0;
+}
+
+.combo-banner {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #67e8f9;
+}
+
+.double-mult-btn {
+  border: none;
+  border-radius: 9px;
+  padding: 6px 10px;
+  background: #facc15;
+  color: #1c1917;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.promo-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  text-align: left;
+}
+
+.promo-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.promo-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  font-size: 13px;
+  user-select: text;
+}
+
+.promo-apply-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 9px 13px;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.promo-status {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 16px;
+  color: #fde047;
 }
