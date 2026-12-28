@@ -765,6 +765,11 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
     interruptibleByAnswer = false
   } = options;
 
+  // Финальную фразу не перебивает ничего (новый стрим и стартовый экран останавливают её сами)
+  if (voiceChannel === 'end' && game.isTalking) {
+    return false;
+  }
+
   // Когда идёт озвучка ответа на вопрос, перебить озвучку другими ответами нельзя
   if (voiceChannel === 'answer' && answerAudioPlaying && channel === 'answer') {
     return false;
@@ -791,7 +796,7 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
   updateSpriteState();
 
   const isAnswerChannel = (channel === 'answer');
-  const tracksSilenceAfter = (channel === 'intro' || channel === 'answer');
+  const tracksSilenceAfter = (channel !== 'end');
   if (isAnswerChannel) {
     answerAudioPlaying = true;
   }
@@ -1166,7 +1171,7 @@ function triggerGameOver() {
   document.getElementById('finalTotalXp').textContent = `Всего XP на балансе: ${saveData.xp}`;
   const endPhrase = pickEndPhrase();
   document.getElementById('gameOverQuote').textContent = `«${endPhrase.text}»`;
-  kamilaSpeak(endPhrase.text, endPhrase.audio, 2600);
+  kamilaSpeak(endPhrase.text, endPhrase.audio, 2600, { channel: 'end' });
   gameOverModal.classList.add('open');
 }
 
