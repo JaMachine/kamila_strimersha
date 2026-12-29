@@ -545,22 +545,81 @@ function applyAppearance() {
   updateSpriteState();
 }
 
+// ===== Спрайт и анимация рта =====
+let mouthOpen = false;
+let nextMouthSwitch = 0;
+const spriteCache = new Map();
+const mouthEnvelopes = new Map(); // url аудио -> громкость по кусочкам
+const ENV_STEP = 0.05; // секунды
+
 function updateSpriteState() {
-  const stateName = game.isTalking ? 'talk' : (game.fatigue >= 65 ? 'tired' : 'idle');
+  const stateName = mouthOpen ? 'talk' : (game.fatigue >= 65 ? 'tired' : 'idle');
   const pngPath = CONFIG.sprites[stateName];
   if (!pngPath) {
     kamilaSprite.style.display = 'none';
     return;
   }
-  const probe = new Image();
-  probe.onload = () => {
-    kamilaSprite.src = pngPath;
-    kamilaSprite.style.display = 'block';
-  };
-  probe.onerror = () => {
-    kamilaSprite.style.display = 'none';
-  };
-  probe.src = pngPath;
+  let img = spriteCache.get(pngPath);
+  if (!img) {
+    img = new Image();
+    img.onload = img.onerror = () => updateSpriteState();
+    img.src = pngPath;
+    spriteCache.set(pngPath, img);
+  }
+  if (!img.complete) return;
+  if (!img.naturalWidth) {
+    if (!mouthOpen) kamilaSprite.style.display = 'none';
+    return;
+  }
+  if (kamilaSprite.getAttribute('src') !== pngPath) kamilaSprite.src = pngPath;
+  kamilaSprite.style.display = 'block';
+}
+
+// Заранее считаем громкость файла, чтобы в паузах рот закрывался
+function loadEnvelope(url) {
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!Ctx || mouthEnvelopes.has(url)) return;
+  mouthEnvelopes.set(url, null);
+  fetch(url)
+    .then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+    .then(buf => new Promise((res, rej) => new Ctx(1, 1, 44100).decodeAudioData(buf, res, rej)))
+    .then(audio => {
+      const data = audio.getChannelData(0);
+      const size = Math.floor(audio.sampleRate * ENV_STEP);
+      const env = [];
+      for (let i = 0; i < data.length; i += size) {
+        const end = Math.min(i + size, data.length);
+        let sum = 0;
+        for (let j = i; j < end; j++) sum += data[j] * data[j];
+        env.push(Math.sqrt(sum / (end - i)));
+      }
+      const peak = env.reduce((m, v) => Math.max(m, v), 0) || 1;
+      mouthEnvelopes.set(url, env.map(v => v / peak));
+    })
+    .catch(() => {}); // не вышло (например, file://) — рот двигается по ритму
+}
+
+function setMouth(open) {
+  if (open === mouthOpen) return;
+  mouthOpen = open;
+  updateSpriteState();
+}
+
+function animateMouth(now) {
+  requestAnimationFrame(animateMouth);
+  const audio = currentAudio;
+  // с аудиофайлом — только пока он реально играет
+  let loud = audio ? (!audio.paused && !audio.ended) : game.isTalking;
+  if (loud && audio) {
+    const env = mouthEnvelopes.get(audio.getAttribute('src'));
+    if (env) loud = (env[Math.floor(audio.currentTime / ENV_STEP)] || 0) > 0.15;
+  }
+  if (!loud) {
+    setMouth(false);
+  } else if (now >= nextMouthSwitch) {
+    setMouth(!mouthOpen);
+    nextMouthSwitch = now + (mouthOpen ? 110 : 70) + Math.random() * 70;
+  }
 }
 
 let discoveredStartAudios = [];
@@ -848,6 +907,7 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
         clearTimeout(game.talkTimeout);
       }
     };
+    loadEnvelope(audioUrl);
     voicePlayer.src = audioUrl;
     armFallback(Math.max(durationMs, 6000));
     const playPromise = voicePlayer.play();
@@ -1485,3 +1545,5 @@ function gameLoop(now) {
     startBtn.textContent = startLabel;
   }
 })();
+
+requestAnimationFrame(animateMouth);

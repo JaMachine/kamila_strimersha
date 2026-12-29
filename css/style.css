@@ -862,3 +862,27 @@ body.stream-inactive #speechBubble {
   min-height: 16px;
   color: #fde047;
 }
+
+/* ===== Живая Камила: V-образное покачивание + дыхание ===== */
+#kamilaContainer {
+  transform-origin: 50% 100%;
+  animation: kamilaSway 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+#kamilaSprite {
+  transform-origin: 50% 100%;
+  animation: kamilaBreathe 3.4s ease-in-out infinite;
+}
+
+/* края наверху, центр внизу — получается траектория буквой V */
+@keyframes kamilaSway {
+  0%, 100% { transform: translate(-10px, 6px) rotate(-1.2deg) scale(1.04); }
+  25%, 75% { transform: translate(0, 14px) rotate(0deg) scale(1.04); }
+  50%      { transform: translate(10px, 6px) rotate(1.2deg) scale(1.04); }
+}
+
+@keyframes kamilaBreathe {
+  0%, 100% { transform: scale(1, 1); }
+  50%      { transform: scale(1.006, 1.014); }
+}
