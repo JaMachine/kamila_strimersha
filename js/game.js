@@ -465,22 +465,22 @@ function updateViewersUi() {
 }
 
 function getSpawnIntervalSec(sec) {
-  if (sec < 15) {
-    return 1.85 - (sec / 15) * 0.45;
+  if (sec < 8) {
+    return 1.40 - (sec / 8) * 0.65;
+  }
+  if (sec < 30) {
+    const t = (sec - 8) / 22;
+    return 0.75 * Math.pow(0.11 / 0.75, t);
   }
   if (sec < 60) {
-    const t = (sec - 15) / 45;
-    return 1.40 * Math.pow(0.32 / 1.40, t);
+    const t = (sec - 30) / 30;
+    return 0.11 * Math.pow(0.024 / 0.11, t);
   }
-  if (sec < 120) {
-    const t = (sec - 60) / 60;
-    return 0.32 * Math.pow(0.09 / 0.32, t);
+  if (sec < 95) {
+    const t = (sec - 60) / 35;
+    return 0.024 * Math.pow(0.006 / 0.024, t);
   }
-  if (sec < 180) {
-    const t = (sec - 120) / 60;
-    return 0.09 * Math.pow(0.022 / 0.09, t);
-  }
-  return 0.018;
+  return 0.005;
 }
 
 let game = {
@@ -1044,14 +1044,56 @@ function stepPassiveClasses(dt) {
   }
 }
 
-let slowMultiplier = 1;
-let slowTimer = 0;
+const SLOW_DURATION_SEC = 9.0;
+const SLOW_RAMP_UP_SEC = 6.0;
+const SLOW_FLOOR_MULTIPLIER = 0.35;
+
+let slowMultiplier = 1.0;
+let slowTimer = 0.0;
+let slowRampTimer = 0.0;
+let slowPreMultiplier = 1.0;
+
+function getEffectiveSlowMultiplier() {
+  if (slowTimer > 0) {
+    return SLOW_FLOOR_MULTIPLIER;
+  }
+  if (slowRampTimer > 0) {
+    const progress = 1.0 - Math.max(0, Math.min(1.0, slowRampTimer / SLOW_RAMP_UP_SEC));
+    return SLOW_FLOOR_MULTIPLIER + (slowPreMultiplier - SLOW_FLOOR_MULTIPLIER) * progress;
+  }
+  return 1.0;
+}
+
+function updateSlowChat(dt) {
+  if (slowTimer > 0) {
+    slowTimer = Math.max(0, slowTimer - dt);
+    if (slowTimer === 0) {
+      slowRampTimer = SLOW_RAMP_UP_SEC;
+    }
+    slowMultiplier = getEffectiveSlowMultiplier();
+    return;
+  }
+  if (slowRampTimer > 0) {
+    slowRampTimer = Math.max(0, slowRampTimer - dt);
+    slowMultiplier = getEffectiveSlowMultiplier();
+    if (slowRampTimer === 0) {
+      slowMultiplier = 1.0;
+      slowPreMultiplier = 1.0;
+    }
+  }
+}
 
 function triggerSlowChat() {
   if (game.cooldowns.slow > 0 || !game.running) return;
   waitingForSilenceAfterVoice = false; silenceTimerSec = 0;
-  slowMultiplier = 0.35; slowTimer = 5.0; game.cooldowns.slow = 12;
-  kamilaSpeak('Включаю слоу-чат, дышим потише…', null, 1600);
+  if (slowTimer <= 0 && slowRampTimer <= 0) {
+    slowPreMultiplier = 1.0;
+  }
+  slowTimer = SLOW_DURATION_SEC;
+  slowRampTimer = 0.0;
+  slowMultiplier = SLOW_FLOOR_MULTIPLIER;
+  game.cooldowns.slow = 16;
+  kamilaSpeak('Включаю слоу-чат на 9 секунд, дышим потише…', null, 1600);
 }
 function triggerCalmFatigue() {
   if (game.cooldowns.calm > 0 || !game.running) return;
@@ -1371,7 +1413,7 @@ function restartStream() {
   game.elapsedSec = 0; game.earnedXp = 0; game.fatigue = 0;
   game.spawnTimer = getSpawnIntervalSec(0); game.shieldActive = false;
   game.cooldowns = { slow: 0, calm: 0, shield: 0, auto: 0 };
-  slowMultiplier = 1; slowTimer = 0;
+  slowMultiplier = 1.0; slowTimer = 0.0; slowRampTimer = 0.0; slowPreMultiplier = 1.0;
   answerStreak = 0; streakMultiplier = 1.0; canDoubleCurrentStage = false; passiveClassTickAccum = 0; updateComboUi();
   setFatigue(0); updateHudCounters(); updateViewersUi(); updateCooldownsUi(0);
 
@@ -1396,7 +1438,7 @@ function gameLoop(now) {
   game.lastFrameTime = now;
   if (game.running) {
     game.elapsedSec += dt;
-    if (slowTimer > 0) { slowTimer -= dt; if (slowTimer <= 0) slowMultiplier = 1; }
+    updateSlowChat(dt);
 
     if (waitingForSilenceAfterVoice && !game.isTalking) {
       silenceTimerSec += dt;
