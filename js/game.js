@@ -568,23 +568,77 @@ function applyAppearance() {
   updateSpriteState();
 }
 
-function updateSpriteState() {
-  const stateName = game.isTalking ? 'talk' : (game.fatigue >= 65 ? 'tired' : 'idle');
-  const pngPath = CONFIG.sprites[stateName];
-  if (!pngPath) {
-    kamilaSprite.style.display = 'none';
+// === Анимация Камилы ===
+// Как часто и надолго ли проскакивает усталое лицо (время в мс)
+const TIRED_FX = {
+  minFatigue: 40,            // ниже этой усталости не показываем
+  highFatigue: 75,           // выше — показываем чаще
+  show: [1300, 2200],        // сколько держится
+  pause: [7000, 11000],      // перерыв при средней усталости
+  pauseHigh: [3500, 6000]    // перерыв при высокой
+};
+
+const kamilaRig = document.getElementById('kamilaRig');
+const spriteReady = { idle: false, talk: false, tired: false };
+let isMouthOpen = false;
+let tiredUntil = 0;
+let nextTiredAt = 0;
+
+// Картинки грузим один раз, дальше только переключаем видимость — ничего не мигает
+[['idle', 'kamilaSprite'], ['talk', 'kamilaTalk'], ['tired', 'kamilaTired']].forEach(([name, id]) => {
+  const img = document.getElementById(id);
+  img.onload = () => { spriteReady[name] = true; img.style.visibility = ''; };
+  img.onerror = () => { img.style.visibility = 'hidden'; };
+  img.src = CONFIG.sprites[name];
+});
+
+function setMouth(open) {
+  isMouthOpen = open;
+  kamilaRig.classList.toggle('mouth-open', open);
+}
+
+function stopMouthAnimation() {
+  clearTimeout(game.mouthInterval);
+  game.mouthInterval = null;
+  setMouth(false);
+}
+
+// Неровный ритм, как у живой речи: слоги разной длины и короткие паузы
+function mouthStep() {
+  if (!game.isTalking) {
+    stopMouthAnimation();
     return;
   }
-  const probe = new Image();
-  probe.onload = () => {
-    kamilaSprite.src = pngPath;
-    kamilaSprite.style.display = 'block';
-  };
-  probe.onerror = () => {
-    kamilaSprite.style.display = 'none';
-  };
-  probe.src = pngPath;
+  const audioNotPlaying = Boolean(currentAudio && currentAudio.paused);
+  const open = !audioNotPlaying && !isMouthOpen && spriteReady.talk;
+  let delay = open ? randomInt(90, 170) : randomInt(70, 140);
+  if (!open && Math.random() < 0.14) delay = randomInt(220, 420);
+  setMouth(open);
+  game.mouthInterval = setTimeout(mouthStep, delay);
 }
+
+function updateSpriteState() {
+  if (game.isTalking) {
+    tiredUntil = 0;
+    kamilaRig.classList.remove('is-tired');
+    if (!game.mouthInterval) game.mouthInterval = setTimeout(mouthStep, 80);
+    return;
+  }
+  stopMouthAnimation();
+}
+
+setInterval(() => {
+  const now = performance.now();
+  const allowed = game.running && !game.isTalking && game.fatigue >= TIRED_FX.minFatigue;
+  if (!allowed) {
+    tiredUntil = 0;
+  } else if (now >= nextTiredAt) {
+    const pause = game.fatigue >= TIRED_FX.highFatigue ? TIRED_FX.pauseHigh : TIRED_FX.pause;
+    tiredUntil = now + randomInt(...TIRED_FX.show);
+    nextTiredAt = tiredUntil + randomInt(...pause);
+  }
+  kamilaRig.classList.toggle('is-tired', spriteReady.tired && now < tiredUntil);
+}, 200);
 
 let discoveredStartAudios = [];
 let discoveredEndAudios = [];
@@ -1440,7 +1494,10 @@ function renderWardrobe() {
   wardrobeBody.innerHTML = html;
 }
 
-document.getElementById('openWardrobeBtn').addEventListener('click', openWardrobe);
+const openWardrobeBtn = document.getElementById('openWardrobeBtn');
+if (openWardrobeBtn) {
+  openWardrobeBtn.addEventListener('click', openWardrobe);
+}
 const abortStreamCrossBtn = document.getElementById('abortStreamCrossBtn');
 if (abortStreamCrossBtn) {
   abortStreamCrossBtn.addEventListener('click', () => {

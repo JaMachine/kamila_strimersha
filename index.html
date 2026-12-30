@@ -11,7 +11,11 @@
   <div id="stageLayer">
     <div id="locationBg"></div>
     <div id="kamilaContainer">
-      <img id="kamilaSprite" alt="Камила" />
+      <div id="kamilaRig">
+        <img id="kamilaSprite" alt="Камила" />
+        <img id="kamilaTalk" alt="" />
+        <img id="kamilaTired" alt="" />
+      </div>
     </div>
   </div>
 
@@ -43,9 +47,7 @@
       </div>
     </div>
 
-    <div class="hud-right">
-      <button class="wardrobe-btn" id="openWardrobeBtn" type="button" title="Опции">⚙️</button>
-    </div>
+    <div class="hud-right"></div>
   </div>
 
   <div id="verticalFatigueMeter" aria-label="Шкала усталости">
@@ -112,8 +114,8 @@
       <h1 class="start-title">Стрим Камилы</h1>
       <p class="start-sub">Следи за чатом, отвечай на вопросы и не дай усталости дойти до 100%.</p>
       <div class="start-xp-pill" id="startXpBadge">Баланс: 0 классов</div>
-      <button class="restart-big-btn" id="startStreamBtn" type="button">▶ Начать стрим</button>
-      <button class="secondary-big-btn" id="startOptionsBtn" type="button">⚙️ Опции</button>
+      <button class="restart-big-btn yt-start-btn" id="startStreamBtn" type="button">▶ Начать</button>
+      <button class="secondary-big-btn" id="startOptionsBtn" type="button">⚙️ Менюшка</button>
     </div>
   </div>
 
