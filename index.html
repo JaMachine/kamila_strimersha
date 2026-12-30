@@ -16,28 +16,47 @@
   </div>
 
   <div id="topHud">
-    <div class="hud-box live-timer">
-      <span class="live-dot"></span>
-      <span class="timer-val" id="timerDisplay">00:00</span>
-    </div>
+    <button id="abortStreamCrossBtn" class="yt-cross-btn" type="button" title="Завершить стрим" aria-label="Завершить стрим">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
 
-    <div class="hud-box fatigue-wrap">
-      <div class="fatigue-header">
-        <span>УСТАЛОСТЬ</span>
-        <span id="fatiguePct">0%</span>
+    <div class="yt-indicators">
+      <div class="yt-live-pill">
+        <span class="yt-live-tag">LIVE</span>
+        <span class="yt-live-time" id="timerDisplay">00:00</span>
       </div>
-      <div class="fatigue-track">
-        <div id="fatigueBar"></div>
+
+      <div class="yt-stat-item" title="Зрители">
+        <svg class="yt-stat-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+          <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v1.2c0 .7.5 1.2 1.2 1.2h16.8c.7 0 1.2-.5 1.2-1.2v-1.2c0-3.2-6.4-4.8-9.6-4.8z"/>
+        </svg>
+        <span id="viewersHudCount">0</span>
+      </div>
+
+      <div class="yt-stat-item" title="Классы за этот стрим">
+        <svg class="yt-stat-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+          <path d="M2 20h3V9H2v11zm19-10c0-1.1-.9-2-2-2h-6.3l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L12.17 1 5.59 7.59C5.22 7.95 5 8.45 5 9v9c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1z"/>
+        </svg>
+        <span id="xpDisplay">0</span>
       </div>
     </div>
 
     <div class="hud-right">
-      <div class="xp-badge" id="xpDisplay">0 классов</div>
-      <button class="wardrobe-btn" id="openWardrobeBtn" type="button">⚙️ Опции</button>
+      <button class="wardrobe-btn" id="openWardrobeBtn" type="button" title="Опции">⚙️</button>
     </div>
   </div>
 
-  <div id="comboBanner" class="combo-banner" style="display:none; position:fixed; top:66px; left:12px; right:80px; z-index:21;">
+  <div id="verticalFatigueMeter" aria-label="Шкала усталости">
+    <div class="v-fatigue-label">УСТ</div>
+    <div class="v-fatigue-track">
+      <div id="verticalFatigueBar"></div>
+    </div>
+    <div id="verticalFatiguePct">0%</div>
+  </div>
+
+  <div id="comboBanner" class="combo-banner" style="display:none; position:fixed; top:66px; left:62px; right:82px; z-index:21;">
     <span id="comboMultText">Серия: 0 | Множитель: x1</span>
     <button id="doubleMultBtn" class="double-mult-btn" type="button" onclick="doubleStreakMultiplier()">Удвоить x2</button>
   </div>
@@ -48,25 +67,20 @@
   </div>
 
   <div id="effectsDock">
-    <button class="fx-btn" id="fxSlowBtn" type="button" title="Замедлить чат">
-      <span class="fx-icon">🐢</span>
-      <span class="fx-label">Слоу-чат</span>
-      <span class="fx-cd" id="cd-slow"></span>
-    </button>
-    <button class="fx-btn" id="fxCalmBtn" type="button" title="Сбросить усталость">
-      <span class="fx-icon">🧊</span>
-      <span class="fx-label">Анти-уст</span>
+    <button class="fx-btn" id="fxCalmBtn" type="button" title="Снять усталость банкой Шверса">
+      <span class="fx-icon">🥤</span>
+      <span class="fx-label">Шверс</span>
       <span class="fx-cd" id="cd-calm"></span>
     </button>
-    <button class="fx-btn" id="fxShieldBtn" type="button" title="Щит от миссклика по серому">
-      <span class="fx-icon">🛡️</span>
-      <span class="fx-label">Щит</span>
-      <span class="fx-cd" id="cd-shield"></span>
+    <button class="fx-btn" id="fxSlowBtn" type="button" title="Замедлить чат">
+      <span class="fx-icon">🧠</span>
+      <span class="fx-label">Концентрация</span>
+      <span class="fx-cd" id="cd-slow"></span>
     </button>
-    <button class="fx-btn" id="fxAutoBtn" type="button" title="Авто-ответ на вопрос">
-      <span class="fx-icon">⚡</span>
-      <span class="fx-label">Авто</span>
-      <span class="fx-cd" id="cd-auto"></span>
+    <button class="fx-btn" id="fxShieldBtn" type="button" title="Выделить нужные вопросы и засчитывать ближайший по клику">
+      <span class="fx-icon">✨</span>
+      <span class="fx-label">Просветление</span>
+      <span class="fx-cd" id="cd-shield"></span>
     </button>
   </div>
 
@@ -132,6 +146,10 @@
           <div class="stat-box">
             <div class="stat-num" id="finalEarnedXp">+0 классов</div>
             <div class="stat-lbl">Заработано за стрим</div>
+          </div>
+          <div class="stat-box" style="grid-column: span 2;">
+            <div class="stat-num" id="finalViewersCount">0</div>
+            <div class="stat-lbl">Просмотров за стрим</div>
           </div>
         </div>
         <div style="font-size: 12px; color: #94a3b8; margin-bottom: 14px;" id="finalTotalXp">Всего на балансе: 0 классов</div>

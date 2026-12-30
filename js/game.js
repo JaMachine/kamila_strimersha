@@ -456,31 +456,54 @@ function stepViewers(dt) {
   updateViewersUi();
 }
 
-function formatViewers(num) {
-  return num.toLocaleString('ru-RU');
+function formatCompactK(num) {
+  const n = Math.max(0, Math.trunc(Number(num) || 0));
+  if (n < 1000) return String(n);
+  const kVal = n / 1000;
+  const rounded = Math.round(kVal * 10) / 10;
+  const str = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace(/\.0$/, '');
+  return `${str}k`;
+}
+
+function formatFullNumber(num) {
+  const n = Math.max(0, Math.trunc(Number(num) || 0));
+  return n.toLocaleString('ru-RU');
+}
+
+function formatViewersCompact(num) {
+  return formatCompactK(num);
+}
+
+function formatViewersFull(num) {
+  return formatFullNumber(num);
 }
 
 function updateViewersUi() {
-  viewersBadge.textContent = `👁 ${formatViewers(currentViewers)}`;
+  const compact = formatCompactK(currentViewers);
+  if (viewersBadge) viewersBadge.textContent = `👁 ${compact}`;
+  const viewersHudCount = document.getElementById('viewersHudCount');
+  if (viewersHudCount) viewersHudCount.textContent = compact;
 }
 
+const CHAT_ACCEL_RATE_SCALE = 0.70; // Замедление разгона чата на 30% (скорость потока = 70% от прежней)
+
 function getSpawnIntervalSec(sec) {
+  let baseInterval;
   if (sec < 8) {
-    return 1.40 - (sec / 8) * 0.65;
-  }
-  if (sec < 30) {
+    baseInterval = 1.40 - (sec / 8) * 0.65;
+  } else if (sec < 30) {
     const t = (sec - 8) / 22;
-    return 0.75 * Math.pow(0.11 / 0.75, t);
-  }
-  if (sec < 60) {
+    baseInterval = 0.75 * Math.pow(0.11 / 0.75, t);
+  } else if (sec < 60) {
     const t = (sec - 30) / 30;
-    return 0.11 * Math.pow(0.024 / 0.11, t);
-  }
-  if (sec < 95) {
+    baseInterval = 0.11 * Math.pow(0.024 / 0.11, t);
+  } else if (sec < 95) {
     const t = (sec - 60) / 35;
-    return 0.024 * Math.pow(0.006 / 0.024, t);
+    baseInterval = 0.024 * Math.pow(0.006 / 0.024, t);
+  } else {
+    baseInterval = 0.005;
   }
-  return 0.005;
+  return baseInterval / CHAT_ACCEL_RATE_SCALE;
 }
 
 let game = {
@@ -545,81 +568,22 @@ function applyAppearance() {
   updateSpriteState();
 }
 
-// ===== Спрайт и анимация рта =====
-let mouthOpen = false;
-let nextMouthSwitch = 0;
-const spriteCache = new Map();
-const mouthEnvelopes = new Map(); // url аудио -> громкость по кусочкам
-const ENV_STEP = 0.05; // секунды
-
 function updateSpriteState() {
-  const stateName = mouthOpen ? 'talk' : (game.fatigue >= 65 ? 'tired' : 'idle');
+  const stateName = game.isTalking ? 'talk' : (game.fatigue >= 65 ? 'tired' : 'idle');
   const pngPath = CONFIG.sprites[stateName];
   if (!pngPath) {
     kamilaSprite.style.display = 'none';
     return;
   }
-  let img = spriteCache.get(pngPath);
-  if (!img) {
-    img = new Image();
-    img.onload = img.onerror = () => updateSpriteState();
-    img.src = pngPath;
-    spriteCache.set(pngPath, img);
-  }
-  if (!img.complete) return;
-  if (!img.naturalWidth) {
-    if (!mouthOpen) kamilaSprite.style.display = 'none';
-    return;
-  }
-  if (kamilaSprite.getAttribute('src') !== pngPath) kamilaSprite.src = pngPath;
-  kamilaSprite.style.display = 'block';
-}
-
-// Заранее считаем громкость файла, чтобы в паузах рот закрывался
-function loadEnvelope(url) {
-  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (!Ctx || mouthEnvelopes.has(url)) return;
-  mouthEnvelopes.set(url, null);
-  fetch(url)
-    .then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
-    .then(buf => new Promise((res, rej) => new Ctx(1, 1, 44100).decodeAudioData(buf, res, rej)))
-    .then(audio => {
-      const data = audio.getChannelData(0);
-      const size = Math.floor(audio.sampleRate * ENV_STEP);
-      const env = [];
-      for (let i = 0; i < data.length; i += size) {
-        const end = Math.min(i + size, data.length);
-        let sum = 0;
-        for (let j = i; j < end; j++) sum += data[j] * data[j];
-        env.push(Math.sqrt(sum / (end - i)));
-      }
-      const peak = env.reduce((m, v) => Math.max(m, v), 0) || 1;
-      mouthEnvelopes.set(url, env.map(v => v / peak));
-    })
-    .catch(() => {}); // не вышло (например, file://) — рот двигается по ритму
-}
-
-function setMouth(open) {
-  if (open === mouthOpen) return;
-  mouthOpen = open;
-  updateSpriteState();
-}
-
-function animateMouth(now) {
-  requestAnimationFrame(animateMouth);
-  const audio = currentAudio;
-  // с аудиофайлом — только пока он реально играет
-  let loud = audio ? (!audio.paused && !audio.ended) : game.isTalking;
-  if (loud && audio) {
-    const env = mouthEnvelopes.get(audio.getAttribute('src'));
-    if (env) loud = (env[Math.floor(audio.currentTime / ENV_STEP)] || 0) > 0.15;
-  }
-  if (!loud) {
-    setMouth(false);
-  } else if (now >= nextMouthSwitch) {
-    setMouth(!mouthOpen);
-    nextMouthSwitch = now + (mouthOpen ? 110 : 70) + Math.random() * 70;
-  }
+  const probe = new Image();
+  probe.onload = () => {
+    kamilaSprite.src = pngPath;
+    kamilaSprite.style.display = 'block';
+  };
+  probe.onerror = () => {
+    kamilaSprite.style.display = 'none';
+  };
+  probe.src = pngPath;
 }
 
 let discoveredStartAudios = [];
@@ -907,7 +871,6 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
         clearTimeout(game.talkTimeout);
       }
     };
-    loadEnvelope(audioUrl);
     voicePlayer.src = audioUrl;
     armFallback(Math.max(durationMs, 6000));
     const playPromise = voicePlayer.play();
@@ -934,11 +897,21 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
 function setFatigue(val) {
   game.fatigue = Math.max(0, Math.min(100, val));
   const rounded = Math.round(game.fatigue);
-  fatiguePct.textContent = rounded + '%';
-  fatigueBar.style.width = rounded + '%';
-  if (game.fatigue < 40) fatigueBar.style.backgroundColor = '#22c55e';
-  else if (game.fatigue < 75) fatigueBar.style.backgroundColor = '#eab308';
-  else fatigueBar.style.backgroundColor = '#ef4444';
+  if (fatiguePct) fatiguePct.textContent = rounded + '%';
+  if (fatigueBar) fatigueBar.style.width = rounded + '%';
+
+  const vBar = document.getElementById('verticalFatigueBar');
+  const vPct = document.getElementById('verticalFatiguePct');
+  if (vPct) vPct.textContent = rounded + '%';
+  if (vBar) vBar.style.height = rounded + '%';
+
+  let color = '#22c55e';
+  if (game.fatigue >= 75) color = '#ef4444';
+  else if (game.fatigue >= 40) color = '#eab308';
+
+  if (fatigueBar) fatigueBar.style.backgroundColor = color;
+  if (vBar) vBar.style.backgroundColor = color;
+
   updateSpriteState();
   if (game.fatigue >= 100 && game.running) triggerGameOver();
 }
@@ -952,10 +925,10 @@ function addXp(amount) {
 }
 
 function updateHudCounters() {
-  xpDisplay.textContent = formatClasses(saveData.xp);
+  if (xpDisplay) xpDisplay.textContent = formatCompactK(game.earnedXp);
   const mins = String(Math.floor(game.elapsedSec / 60)).padStart(2, '0');
   const secs = String(Math.floor(game.elapsedSec % 60)).padStart(2, '0');
-  timerDisplay.textContent = `${mins}:${secs}`;
+  if (timerDisplay) timerDisplay.textContent = `${mins}:${secs}`;
 }
 
 function trimOverflowMessages() {
@@ -1000,10 +973,14 @@ function spawnMessage() {
     </div>
   `;
 
-  el.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
+  const runClick = () => {
     if (!game.running) return;
     handleMessageClick(payload, el);
+  };
+  el._triggerAnswer = runClick;
+  el.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    runClick();
   });
 
   chatStream.prepend(el);
@@ -1011,6 +988,13 @@ function spawnMessage() {
 }
 
 function handleMessageClick(msg, el) {
+  if (!msg.isColored && enlightenmentTimer > 0) {
+    const nearestColored = findNearestColoredMsgEl(el);
+    if (nearestColored && typeof nearestColored._triggerAnswer === 'function') {
+      nearestColored._triggerAnswer();
+      return;
+    }
+  }
   if (el && el.parentNode) {
     el.parentNode.removeChild(el);
   }
@@ -1143,7 +1127,53 @@ function updateSlowChat(dt) {
   }
 }
 
-function triggerSlowChat() {
+let enlightenmentTimer = 0.0;
+const ENLIGHTENMENT_DURATION_SEC = 8.0;
+
+function applyEnlightenmentVisuals(active) {
+  document.body.classList.toggle('enlightenment-active', active);
+}
+
+function updateEnlightenment(dt) {
+  if (enlightenmentTimer > 0) {
+    enlightenmentTimer = Math.max(0, enlightenmentTimer - dt);
+    if (enlightenmentTimer === 0) {
+      applyEnlightenmentVisuals(false);
+    }
+  }
+}
+
+function findNearestColoredMsgEl(clickedGrayEl) {
+  const coloredList = [...chatStream.querySelectorAll('.chat-msg.colored')];
+  if (!coloredList.length) return null;
+  if (!clickedGrayEl) return coloredList[0];
+
+  const grayRect = clickedGrayEl.getBoundingClientRect();
+  const grayCenterY = grayRect.top + grayRect.height / 2;
+
+  let bestEl = coloredList[0];
+  let bestDist = Infinity;
+  for (const cEl of coloredList) {
+    const r = cEl.getBoundingClientRect();
+    const cy = r.top + r.height / 2;
+    const dist = Math.abs(cy - grayCenterY);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestEl = cEl;
+    }
+  }
+  return bestEl;
+}
+
+function triggerSchweppes() {
+  if (game.cooldowns.calm > 0 || !game.running) return;
+  waitingForSilenceAfterVoice = false; silenceTimerSec = 0;
+  setFatigue(game.fatigue - 35);
+  game.cooldowns.calm = 15;
+  kamilaSpeak('Холодный Шверс зашёл — усталость отступила!', null, 1600);
+}
+
+function triggerConcentration() {
   if (game.cooldowns.slow > 0 || !game.running) return;
   waitingForSilenceAfterVoice = false; silenceTimerSec = 0;
   if (slowTimer <= 0 && slowRampTimer <= 0) {
@@ -1153,44 +1183,29 @@ function triggerSlowChat() {
   slowRampTimer = 0.0;
   slowMultiplier = SLOW_FLOOR_MULTIPLIER;
   game.cooldowns.slow = 16;
-  kamilaSpeak('Включаю слоу-чат на 9 секунд, дышим потише…', null, 1600);
+  kamilaSpeak('Концентрация включена — замедляю чат на 9 секунд…', null, 1600);
 }
-function triggerCalmFatigue() {
-  if (game.cooldowns.calm > 0 || !game.running) return;
-  waitingForSilenceAfterVoice = false; silenceTimerSec = 0;
-  setFatigue(game.fatigue - 30); game.cooldowns.calm = 15;
-  kamilaSpeak('Холодный глоточек — усталость чуть отпустила.', null, 1600);
-}
-function triggerShield() {
+
+function triggerEnlightenment() {
   if (game.cooldowns.shield > 0 || !game.running) return;
   waitingForSilenceAfterVoice = false; silenceTimerSec = 0;
-  game.shieldActive = true; game.cooldowns.shield = 12;
-  kamilaSpeak('Щит поднял — следующий серый клик не ударит.', null, 1600);
-}
-function triggerAutoAnswer() {
-  if (game.cooldowns.auto > 0 || !game.running) return;
-  waitingForSilenceAfterVoice = false; silenceTimerSec = 0;
-  const coloredEl = chatStream.querySelector('.chat-msg.colored');
-  game.cooldowns.auto = 10;
-  if (coloredEl) {
-    coloredEl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-  } else {
-    addXp(5);
-    kamilaSpeak(`Цветных вопросов нет, но ${formatClasses(5)} на авто-пилоте залутала!`, null, 1600);
-  }
+  enlightenmentTimer = ENLIGHTENMENT_DURATION_SEC;
+  applyEnlightenmentVisuals(true);
+  game.cooldowns.shield = 14;
+  kamilaSpeak('Просветление! Вопросы подсвечены, клик по серому зачтёт ближайший нужный.', null, 1800);
 }
 
-document.getElementById('fxSlowBtn').addEventListener('click', triggerSlowChat);
-document.getElementById('fxCalmBtn').addEventListener('click', triggerCalmFatigue);
-document.getElementById('fxShieldBtn').addEventListener('click', triggerShield);
-document.getElementById('fxAutoBtn').addEventListener('click', triggerAutoAnswer);
+document.getElementById('fxCalmBtn').addEventListener('click', triggerSchweppes);
+document.getElementById('fxSlowBtn').addEventListener('click', triggerConcentration);
+document.getElementById('fxShieldBtn').addEventListener('click', triggerEnlightenment);
 
 function updateCooldownsUi(dt) {
-  const map = [['slow', 'fxSlowBtn', 'cd-slow'], ['calm', 'fxCalmBtn', 'cd-calm'], ['shield', 'fxShieldBtn', 'cd-shield'], ['auto', 'fxAutoBtn', 'cd-auto']];
+  const map = [['calm', 'fxCalmBtn', 'cd-calm'], ['slow', 'fxSlowBtn', 'cd-slow'], ['shield', 'fxShieldBtn', 'cd-shield']];
   for (const [key, btnId, cdId] of map) {
     if (game.cooldowns[key] > 0) game.cooldowns[key] = Math.max(0, game.cooldowns[key] - dt);
     const btn = document.getElementById(btnId);
     const cdEl = document.getElementById(cdId);
+    if (!btn || !cdEl) continue;
     if (game.cooldowns[key] > 0) {
       btn.disabled = true; btn.classList.add('on-cd'); cdEl.textContent = Math.ceil(game.cooldowns[key]) + 'с';
     } else {
@@ -1426,6 +1441,14 @@ function renderWardrobe() {
 }
 
 document.getElementById('openWardrobeBtn').addEventListener('click', openWardrobe);
+const abortStreamCrossBtn = document.getElementById('abortStreamCrossBtn');
+if (abortStreamCrossBtn) {
+  abortStreamCrossBtn.addEventListener('click', () => {
+    if (game.mode === 'live' || game.running) {
+      triggerGameOver();
+    }
+  });
+}
 document.getElementById('closeWardrobeBtn').addEventListener('click', closeWardrobe);
 document.getElementById('startOptionsBtn').addEventListener('click', openWardrobe);
 document.getElementById('startStreamBtn').addEventListener('click', restartStream);
@@ -1435,6 +1458,8 @@ document.getElementById('backToStartBtn').addEventListener('click', showStartScr
 function triggerGameOver() {
   game.mode = 'gameover';
   game.running = false;
+  enlightenmentTimer = 0.0;
+  applyEnlightenmentVisuals(false);
   document.body.classList.add('stream-ended');
   document.body.classList.add('stream-inactive');
   chatStream.innerHTML = '';
@@ -1442,6 +1467,10 @@ function triggerGameOver() {
   const secs = String(Math.floor(game.elapsedSec % 60)).padStart(2, '0');
   document.getElementById('finalTime').textContent = `${mins}:${secs}`;
   document.getElementById('finalEarnedXp').textContent = `+${formatClasses(game.earnedXp)}`;
+  const finalViewersEl = document.getElementById('finalViewersCount');
+  if (finalViewersEl) {
+    finalViewersEl.textContent = formatFullNumber(currentViewers);
+  }
   document.getElementById('finalTotalXp').textContent = `Всего на балансе: ${formatClasses(saveData.xp)}`;
   const endPhrase = pickEndPhrase();
   document.getElementById('gameOverQuote').textContent = `«${endPhrase.text}»`;
@@ -1474,6 +1503,7 @@ function restartStream() {
   game.spawnTimer = getSpawnIntervalSec(0); game.shieldActive = false;
   game.cooldowns = { slow: 0, calm: 0, shield: 0, auto: 0 };
   slowMultiplier = 1.0; slowTimer = 0.0; slowRampTimer = 0.0; slowPreMultiplier = 1.0;
+  enlightenmentTimer = 0.0; applyEnlightenmentVisuals(false);
   answerStreak = 0; streakMultiplier = 1.0; canDoubleCurrentStage = false; passiveClassTickAccum = 0; updateComboUi();
   setFatigue(0); updateHudCounters(); updateViewersUi(); updateCooldownsUi(0);
 
@@ -1499,6 +1529,7 @@ function gameLoop(now) {
   if (game.running) {
     game.elapsedSec += dt;
     updateSlowChat(dt);
+    updateEnlightenment(dt);
 
     if (waitingForSilenceAfterVoice && !game.isTalking) {
       silenceTimerSec += dt;
@@ -1545,5 +1576,3 @@ function gameLoop(now) {
     startBtn.textContent = startLabel;
   }
 })();
-
-requestAnimationFrame(animateMouth);
