@@ -1399,7 +1399,10 @@ const promoDialog = document.getElementById('promoDialog');
 promoDialog.querySelectorAll('button').forEach((button) => {
   button.addEventListener('click', () => promoDialog.classList.remove('open'));
 });
-document.getElementById('startOptionsBtn').addEventListener('click', openWardrobe);
+document.getElementById('startOptionsBtn').addEventListener('click', () => {
+  if (window.burnTransition) window.burnTransition(openWardrobe);
+  else openWardrobe();
+});
 document.getElementById('startStreamBtn').addEventListener('click', restartStream);
 document.getElementById('closeGameOverBtn').addEventListener('click', showStartScreen);
 document.getElementById('backToStartBtn').addEventListener('click', showStartScreen);
