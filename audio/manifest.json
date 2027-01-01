@@ -1,7 +1,7 @@
 {
   "start": [
-    "test1.ogg",
-    "test2.ogg",
+    "start_001.mp3",
+    "start_002.mp3",
     "test3.ogg"
   ],
   "end": [
@@ -15,8 +15,7 @@
     "test3.ogg"
   ],
   "wrong": [
-    "test1.ogg",
-    "test2.ogg",
-    "test3.ogg"
+    "bred_pishite.mp3",
+    "wrong_001.mp3"
   ]
 }

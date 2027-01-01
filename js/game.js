@@ -27,51 +27,11 @@ const CONFIG = {
     tgk_insider: 'drawable/avatar/tg_insider.png'
   },
 
-  // Одна папка с озвучкой ответов на неправильные (серые) вопросы — файл выбирается наугад
-  wrongAudioFolders: [
-    'audio/wrong/'
-  ],
-  wrongAudioFiles: [
-    'wrong_1.mp3',
-    'wrong_2.mp3',
-    'wrong_3.mp3'
-  ],
-
-  // Папка для стартовой озвучки (15–25 сек) — файл выбирается наугад
-  startAudioFolders: [
-    'audio/start/'
-  ],
-  startAudioFiles: [
-    'start_1.mp3',
-    'start_2.mp3',
-    'start_3.mp3'
-  ],
-
-  // Папка для финальной озвучки при усталости 100% — файл выбирается наугад
-  endAudioFolders: [
-    'audio/end/'
-  ],
-  endAudioFiles: [
-    'end_1.mp3',
-    'end_2.mp3',
-    'end_3.mp3'
-  ],
-
-  // Папка для озвучки через 6 сек тишины после вступительного аудио или ответа — файл выбирается наугад
-  idleAudioFolders: [
-    'audio/silence/'
-  ],
-  idleAudioFiles: [
-    'idle_1.mp3',
-    'idle_2.mp3',
-    'idle_3.mp3'
-  ],
+  // Список озвучки start / end / silence / wrong задаётся ТОЛЬКО в этом файле
   idleDelaySec: 6.0,
 
   manifestUrl: 'audio/manifest.json',
-  requestTimeoutMs: 1500,
-
-  autoProbeMaxIndex: 30
+  requestTimeoutMs: 1500
 };
 
 // Фолбэк-пулы на случай открытия напрямую с диска (file://)
@@ -292,15 +252,6 @@ function rememberMessageId(item) {
   }
 }
 
-function pickRandomFrom(arr) {
-  if (!arr || !arr.length) return null;
-  const withoutRecent = arr.filter(item => !item.id || !recentMessageIds.includes(item.id));
-  const pool = withoutRecent.length > 0 ? withoutRecent : arr;
-  const chosen = pool[Math.floor(Math.random() * pool.length)];
-  rememberMessageId(chosen);
-  return chosen;
-}
-
 function pickUniqueFromPool(list, seenSet) {
   if (!list || !list.length) return null;
   let available = list.filter(item => !seenSet.has(item.id));
@@ -398,17 +349,6 @@ function resolveMessageAvatar(item) {
   if (item.avatar) return item.avatar;
   if (item.nick && CONFIG.keyAvatars[item.nick]) return CONFIG.keyAvatars[item.nick];
   return null;
-}
-
-function pickRandomWrongAudio() {
-  if (discoveredWrongAudios.length > 0) {
-    return discoveredWrongAudios[Math.floor(Math.random() * discoveredWrongAudios.length)];
-  }
-  if (!CONFIG.wrongAudioFolders.length || !CONFIG.wrongAudioFiles.length) return null;
-  const folder = pickRandomFrom(CONFIG.wrongAudioFolders);
-  const file = pickRandomFrom(CONFIG.wrongAudioFiles);
-  const normalizedFolder = folder.endsWith('/') ? folder : folder + '/';
-  return normalizedFolder + file;
 }
 
 let currentViewers = 0;
@@ -705,10 +645,7 @@ setInterval(() => {
   }
 }, 200);
 
-let discoveredStartAudios = [];
-let discoveredEndAudios = [];
-let discoveredIdleAudios = [];
-let discoveredWrongAudios = [];
+let audioPools = { start: [], end: [], silence: [], wrong: [] };
 
 let voiceChannel = 'none'; // 'none' | 'intro' | 'answer' | 'idle' | 'wrong' | 'end'
 let answerAudioPlaying = false;
@@ -717,149 +654,36 @@ let silenceTimerSec = 0;
 let waitingForSilenceAfterVoice = false;
 let answeredClicksCount = 0;
 
-const AUDIO_EXT = /\.(mp3|ogg|wav)(\?.*)?$/i;
-
-const AUDIO_CATEGORIES = {
-  start: { folders: CONFIG.startAudioFolders, files: CONFIG.startAudioFiles, prefix: 'start', aliases: ['start', 'intro'] },
-  end: { folders: CONFIG.endAudioFolders, files: CONFIG.endAudioFiles, prefix: 'end', aliases: ['end', 'final'] },
-  idle: { folders: CONFIG.idleAudioFolders, files: CONFIG.idleAudioFiles, prefix: 'silence', aliases: ['silence', 'idle'] },
-  wrong: { folders: CONFIG.wrongAudioFolders, files: CONFIG.wrongAudioFiles, prefix: 'wrong', aliases: ['wrong'] }
-};
-
-function setAudioPool(key, list) {
-  if (key === 'start') discoveredStartAudios = list;
-  else if (key === 'end') discoveredEndAudios = list;
-  else if (key === 'idle') discoveredIdleAudios = list;
-  else discoveredWrongAudios = list;
-}
-
-function categoryOf(name) {
-  const lower = String(name).toLowerCase();
-  return Object.keys(AUDIO_CATEGORIES).find(key =>
-    AUDIO_CATEGORIES[key].aliases.some(a => lower === a || new RegExp(`(^|/)${a}(/|_|-)`).test(lower))
-  ) || null;
-}
-
-function parseManifest(data) {
-  const result = { start: [], end: [], idle: [], wrong: [] };
-  const walk = (node, category) => {
-    if (typeof node === 'string') {
-      if (!AUDIO_EXT.test(node)) return;
-      const key = category || categoryOf(node) || 'start';
-      let url = node.replace(/^\.\//, '');
-      if (!/^(https?:|\/|audio\/)/.test(url)) {
-        url = url.includes('/') || !category ? 'audio/' + url : AUDIO_CATEGORIES[key].folders[0] + url;
-      }
-      result[key].push(url);
-    } else if (Array.isArray(node)) {
-      node.forEach(item => walk(item, category));
-    } else if (node && typeof node === 'object') {
-      const file = node.path || node.url || node.src || node.file;
-      if (typeof file === 'string') {
-        walk(file, category || categoryOf(node.category || node.type || ''));
-        return;
-      }
-      for (const [name, value] of Object.entries(node)) {
-        walk(value, categoryOf(name) || category);
-      }
-    }
-  };
-  walk(data, null);
-  return result;
-}
-
-async function loadManifest() {
+// Играет только то, что перечислено в audio/manifest.json.
+// Имя "a.mp3" в разделе "wrong" означает файл audio/wrong/a.mp3
+async function loadAudioManifest() {
   try {
-    const res = await fetchWithTimeout(CONFIG.manifestUrl + '?t=' + Date.now());
-    if (res.ok) return parseManifest(JSON.parse(res.body));
+    const res = await fetch(CONFIG.manifestUrl, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = JSON.parse((await res.text()).replace(/^\uFEFF/, ''));
+    for (const key of Object.keys(audioPools)) {
+      audioPools[key] = (data[key] || []).map(name => `audio/${key}/${encodeURIComponent(name)}`);
+    }
   } catch (err) {
-    console.warn('audio/manifest.json не прочитан:', err);
-  }
-  return parseManifest([]);
-}
-
-async function listFolderAudios(folder) {
-  try {
-    const res = await fetchWithTimeout(folder);
-    if (!res.ok || !res.type.includes('text/html')) return [];
-    const base = new URL(folder, location.href);
-    const links = [...res.body.matchAll(/href="([^"]+)"/gi)].map(m => m[1]).filter(h => AUDIO_EXT.test(h));
-    return links.map(h => new URL(h, base).href);
-  } catch (_) {
-    return [];
+    console.error('audio/manifest.json не прочитан:', err);
+    alert('Ошибка в audio/manifest.json, озвучка отключена.\n' + err.message);
   }
 }
 
-async function probeAudioUrl(url) {
-  if (location.protocol !== 'file:') {
-    try {
-      const res = await fetchWithTimeout(url, { method: 'HEAD' });
-      return res.ok && !res.type.includes('text/html');
-    } catch (_) {
-      return false;
-    }
-  }
-  return new Promise((resolve) => {
-    const probe = new Audio();
-    let settled = false;
-    const done = (ok) => {
-      if (settled) return;
-      settled = true;
-      resolve(ok);
-    };
-    probe.addEventListener('loadedmetadata', () => done(true), { once: true });
-    probe.addEventListener('error', () => done(false), { once: true });
-    setTimeout(() => done(false), 700);
-    probe.src = url;
-  });
-}
-
-async function probePoolAudios(key) {
-  const { folders, files, prefix } = AUDIO_CATEGORIES[key];
-  const candidates = new Set();
-  for (const folder of folders) {
-    files.forEach(f => candidates.add(folder + f));
-    for (let i = 1; i <= CONFIG.autoProbeMaxIndex; i++) {
-      ['mp3', 'ogg', 'wav'].forEach(ext => candidates.add(`${folder}${prefix}_${i}.${ext}`));
-    }
-  }
-  const queue = [...candidates];
-  const found = [];
-  const worker = async () => {
-    while (queue.length) {
-      const url = queue.shift();
-      if (await probeAudioUrl(url)) {
-        found.push(url);
-        setAudioPool(key, found);
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: 6 }, worker));
-}
-
-async function discoverAudioPools() {
-  const manifest = await loadManifest();
-  await Promise.all(Object.entries(AUDIO_CATEGORIES).map(async ([key, category]) => {
-    let list = manifest[key];
-    if (!list.length) list = (await Promise.all(category.folders.map(listFolderAudios))).flat();
-    if (list.length) setAudioPool(key, list);
-    else probePoolAudios(key);
-  }));
+function randomAudio(key) {
+  const list = audioPools[key];
+  return list.length ? list[Math.floor(Math.random() * list.length)] : null;
 }
 
 function pickIdlePhrase() {
   const text = IDLE_FILLER_PHRASES[Math.floor(Math.random() * IDLE_FILLER_PHRASES.length)];
-  const audioUrl = discoveredIdleAudios.length > 0
-    ? discoveredIdleAudios[Math.floor(Math.random() * discoveredIdleAudios.length)]
-    : null;
+  const audioUrl = randomAudio('silence');
   return { text, audio: audioUrl };
 }
 
 function pickStartPhrase() {
   const phraseObj = START_PHRASES[Math.floor(Math.random() * START_PHRASES.length)];
-  const audioUrl = discoveredStartAudios.length > 0
-    ? discoveredStartAudios[Math.floor(Math.random() * discoveredStartAudios.length)]
-    : null;
+  const audioUrl = randomAudio('start');
   return {
     text: phraseObj.text,
     audio: audioUrl,
@@ -869,9 +693,7 @@ function pickStartPhrase() {
 
 function pickEndPhrase() {
   const text = END_PHRASES[Math.floor(Math.random() * END_PHRASES.length)];
-  const audioUrl = discoveredEndAudios.length > 0
-    ? discoveredEndAudios[Math.floor(Math.random() * discoveredEndAudios.length)]
-    : null;
+  const audioUrl = randomAudio('end');
   return { text, audio: audioUrl };
 }
 
@@ -1130,7 +952,7 @@ function handleMessageClick(msg, el) {
       return;
     }
     const wrongReply = WRONG_RESPONSES[Math.floor(Math.random() * WRONG_RESPONSES.length)];
-    const wrongAudio = pickRandomWrongAudio();
+    const wrongAudio = randomAudio('wrong');
     setFatigue(game.fatigue + CONFIG.fatigueGainWrong);
 
     // Пока звучит озвучка прошлого вопроса, клик засчитан, но новая озвучка не запускается
@@ -1672,7 +1494,7 @@ function gameLoop(now) {
   startBtn.disabled = true;
   startBtn.textContent = 'Загрузка…';
   try {
-    await Promise.all([loadPoolsFromJson(), discoverAudioPools()]);
+    await Promise.all([loadPoolsFromJson(), loadAudioManifest()]);
   } finally {
     startBtn.disabled = false;
     startBtn.textContent = startLabel;
