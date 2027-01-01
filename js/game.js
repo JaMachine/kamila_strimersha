@@ -550,9 +550,17 @@ async function loadFrames(costume, anim) {
   return list;
 }
 
-async function loadCostume(costume) {
-  if (loadedCostume === costume) return;
-  loadedCostume = costume;
+let costumeReady = Promise.resolve();
+
+function loadCostume(costume) {
+  if (loadedCostume !== costume) {
+    loadedCostume = costume;
+    costumeReady = loadCostumeFrames(costume);
+  }
+  return costumeReady;
+}
+
+async function loadCostumeFrames(costume) {
   const names = Object.keys(ANIMS);
   let id = costume;
   // Нет кадров у костюма — берём домашний
@@ -803,7 +811,7 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
       clearTimeout(game.talkTimeout);
     }
   };
-  voicePlayer.src = audioUrl;
+  voicePlayer.src = cachedAudio.get(audioUrl) || audioUrl;
   armFallback(Math.max(durationMs, 6000));
   const playPromise = voicePlayer.play();
   if (playPromise && typeof playPromise.catch === 'function') {
@@ -1481,6 +1489,64 @@ function gameLoop(now) {
   requestAnimationFrame(gameLoop);
 }
 
+// === Экран загрузки: всё нужное скачивается до начала игры ===
+const cachedAudio = new Map(); // путь к файлу -> уже скачанная копия в памяти
+
+function createLoadingScreen() {
+  const screen = document.createElement('div');
+  screen.style.cssText = 'position:fixed;inset:0;z-index:15000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#090b10;color:#fff;font-weight:800;';
+  screen.innerHTML = '<div></div><div style="width:60%;height:6px;border-radius:3px;background:rgba(255,255,255,0.15);overflow:hidden;"><div style="width:0;height:100%;background:#fff;transition:width .2s;"></div></div>';
+  (document.getElementById('app') || document.body).appendChild(screen);
+  const label = screen.firstChild;
+  const bar = screen.lastChild.firstChild;
+  const progress = (done, total) => {
+    const percent = total ? Math.round(done / total * 100) : 0;
+    label.textContent = `Загрузка… ${percent}%`;
+    bar.style.width = percent + '%';
+  };
+  progress(0, 0);
+  return { progress, remove: () => screen.remove() };
+}
+
+// Все пути "audio": "..." из файлов с сообщениями
+function collectAnswerAudio(node, found) {
+  if (!node || typeof node !== 'object') return found;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'audio' && typeof value === 'string') found.add(value);
+    else collectAnswerAudio(value, found);
+  }
+  return found;
+}
+
+async function cacheAudio(url) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout?.(60000) });
+    if (res.ok) cachedAudio.set(url, URL.createObjectURL(await res.blob()));
+  } catch (err) {
+    console.warn('Не удалось заранее скачать', url, err);
+  }
+}
+
+async function preloadEverything(progress) {
+  await Promise.all([loadPoolsFromJson(), loadAudioManifest()]);
+  const audio = collectAnswerAudio(pools, new Set(Object.values(audioPools).flat()));
+  const location = CONFIG.locationImages[saveData.equippedLocation];
+  const tasks = [
+    () => costumeReady,
+    ...(location ? [() => loadImage(location)] : []),
+    ...[...audio].map(url => () => cacheAudio(url))
+  ];
+  let done = 0;
+  const total = tasks.length;
+  const worker = async () => {
+    while (tasks.length) {
+      await tasks.shift()();
+      progress(++done, total);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+}
+
 (async function init() {
   applyAppearance();
   updateHudCounters();
@@ -1489,14 +1555,10 @@ function gameLoop(now) {
   showStartScreen();
   requestAnimationFrame(gameLoop);
 
-  const startBtn = document.getElementById('startStreamBtn');
-  const startLabel = startBtn.textContent;
-  startBtn.disabled = true;
-  startBtn.textContent = 'Загрузка…';
+  const loading = createLoadingScreen();
   try {
-    await Promise.all([loadPoolsFromJson(), loadAudioManifest()]);
+    await preloadEverything(loading.progress);
   } finally {
-    startBtn.disabled = false;
-    startBtn.textContent = startLabel;
+    loading.remove();
   }
 })();
