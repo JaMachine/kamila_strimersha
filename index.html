@@ -104,10 +104,10 @@
   </div>
 
   <div class="modal-backdrop" id="wardrobeModal">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div class="modal-title">Опции</div>
-        <button class="close-btn" id="closeWardrobeBtn" type="button">✕ Закрыть</button>
+    <div class="modal-card menu-window">
+      <div class="modal-header xp-titlebar">
+        <div class="modal-title">Менюшка</div>
+        <button class="xp-close" id="closeWardrobeBtn" type="button" aria-label="Закрыть">✕</button>
       </div>
       <div class="balance-big" id="wardrobeXp"></div>
       <div class="modal-body" id="wardrobeBody"></div>
@@ -118,7 +118,7 @@
   <div class="xp-backdrop" id="adDialog">
     <div class="xp-window" role="dialog" aria-modal="true" aria-labelledby="adDialogText">
       <div class="xp-titlebar">
-        <span>Сообщение</span>
+        <span>Это твой шанс</span>
         <button class="xp-close" type="button" aria-label="Закрыть">✕</button>
       </div>
       <div class="xp-content">
@@ -130,6 +130,25 @@
           <button class="xp-btn" type="button">Дап</button>
           <button class="xp-btn" type="button">Канеш</button>
           <button class="xp-btn" type="button">Нихачу</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="xp-backdrop" id="promoDialog">
+    <div class="xp-window" role="dialog" aria-modal="true" aria-labelledby="promoDialogText">
+      <div class="xp-titlebar">
+        <span>Это твой шанс</span>
+        <button class="xp-close" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="xp-content">
+        <div class="xp-message">
+          <span class="xp-icon" aria-hidden="true">?</span>
+          <span id="promoDialogText"></span>
+        </div>
+        <div class="xp-buttons">
+          <button class="xp-btn" type="button">ОК</button>
+          <button class="xp-btn" type="button">Не ОК</button>
         </div>
       </div>
     </div>

@@ -164,4 +164,99 @@
     draw();
   }
   requestAnimationFrame(frame);
+
+  // Такой же огонь внизу менюшки: жар рождается по всей нижней кромке
+  (() => {
+    const modal = document.getElementById('wardrobeModal');
+    const card = modal && modal.querySelector('.modal-card');
+    if (!card) return;
+
+    const h = 90;
+    const menuCanvas = makeCanvas(fw, h);
+    menuCanvas.className = 'menu-fire';
+    menuCanvas.setAttribute('aria-hidden', 'true');
+    card.prepend(menuCanvas);
+    const g = menuCanvas.getContext('2d');
+    const img = g.createImageData(fw, h);
+    const temp = new Uint8ClampedArray(fw * h);
+    let shift = 0;
+
+    function burn() {
+      shift += 2;
+      for (let x = 0; x < fw; x++) temp[(h - 1) * fw + x] = Math.random() < 0.75 ? 255 : 140;
+      for (let y = 0; y < h - 1; y++) {
+        const row = (y + 1) * fw;
+        const row2 = Math.min(h - 1, y + 2) * fw;
+        const cold = ((y + shift) % NH) * fw;
+        for (let x = 0; x < fw; x++) {
+          const avg = (temp[row + Math.max(0, x - 1)] + temp[row + x] +
+            temp[row + Math.min(fw - 1, x + 1)] + temp[row2 + x]) / 4;
+          temp[y * fw + x] = avg - noise[cold + x] * 18 - Math.random() * 3;
+        }
+      }
+    }
+
+    function paint() {
+      for (let i = 0; i < temp.length; i++) img.data.set(palette[temp[i]], i * 4);
+      g.putImageData(img, 0, 0);
+    }
+
+    for (let i = 0; i < h; i++) burn();
+    paint();
+
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let prev = 0;
+    let flames = null; // холст перехода, пока огонь сжигает менюшку
+
+    // Огонь взлетает на весь экран, под ним меняется экран, потом пламя уходит вниз
+    window.burnTransition = (onCovered) => {
+      if (flames) return;
+      if (still.matches) { onCovered(); return; }
+
+      // внутри #app, чтобы огонь не выходил за «экран телефона» на ПК
+      const app = document.getElementById('app');
+      const screenH = app.clientHeight;
+      const tongues = Math.round(screenH * 0.4);
+      const wave = document.createElement('div');
+      wave.className = 'burn-wave';
+      const top = makeCanvas(fw, h);
+      top.style.height = `${tongues}px`;
+      const body = document.createElement('div');
+      body.style.height = `${screenH + 40}px`;
+      wave.append(top, body);
+      const shield = document.createElement('div'); // не даёт нажимать во время анимации
+      shield.className = 'burn-shield';
+      shield.append(wave);
+      app.append(shield);
+      flames = top.getContext('2d');
+      flames.drawImage(menuCanvas, 0, 0);
+
+      const low = `translateY(${screenH - 150}px)`;
+      const full = `translateY(${-tongues}px)`;
+      const gone = `translateY(${screenH}px)`;
+      const rise = wave.animate([{ transform: low }, { transform: full }],
+        { duration: 750, easing: 'cubic-bezier(0.5, 0, 0.75, 0.6)', fill: 'forwards' });
+      rise.onfinish = () => {
+        onCovered();
+        const fall = wave.animate([{ transform: full }, { transform: gone }],
+          { duration: 550, delay: 50, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
+        fall.onfinish = () => {
+          shield.remove();
+          flames = null;
+        };
+      };
+    };
+    function tick(now) {
+      requestAnimationFrame(tick);
+      if (still.matches || (!modal.classList.contains('open') && !flames) || now - prev < 1000 / FIRE.fps) return;
+      prev = now;
+      burn();
+      paint();
+      if (flames) {
+        flames.clearRect(0, 0, fw, h);
+        flames.drawImage(menuCanvas, 0, 0);
+      }
+    }
+    requestAnimationFrame(tick);
+  })();
 })();

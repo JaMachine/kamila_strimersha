@@ -138,7 +138,7 @@ const WRONG_RESPONSES = [
 ];
 
 const COSTUMES = [
-  { id: 'standard', name: 'Домашний', desc: 'Уютный домашний образ без лишнего пафоса.', xpCost: 0, starsCost: 0, avatar: 'drawable/avatar/standard/idle/1.png' },
+  { id: 'standard', name: 'Камила', desc: 'Уютный домашний образ без лишнего пафоса.', xpCost: 0, starsCost: 0, avatar: 'drawable/avatar/standard/idle/1.png' },
   { id: 'succubus', name: 'Суккуб', desc: 'Тёмно-алый акцент и драма для чата.', xpCost: 90, starsCost: 25, avatar: 'drawable/avatar/succubus/idle/1.png' },
   { id: 'catgirl', name: 'Кошкодевочка', desc: 'Ушки на месте, мяу по настроению.', xpCost: 140, starsCost: 40, avatar: 'drawable/avatar/catgirl/idle/1.png' },
   { id: 'larpmila', name: 'Ларпмила', desc: 'Легендарный постироничный ЛАРП-образ.', xpCost: 220, starsCost: 75, avatar: 'drawable/avatar/larpmila/idle/1.png' },
@@ -180,7 +180,7 @@ const IDLE_FILLER_PHRASES = [
 ];
 
 const LOCATIONS = [
-  { id: 'room', name: 'Стандартная комната', desc: 'Уютная базойка для старта стрима.', xpCost: 0, starsCost: 0, bgStyle: 'radial-gradient(circle at 50% 25%, #2e1065 0%, #111827 65%, #090b10 100%)' },
+  { id: 'room', name: 'Комната', desc: 'Уютная базойка для старта стрима.', xpCost: 0, starsCost: 0, bgStyle: 'radial-gradient(circle at 50% 25%, #2e1065 0%, #111827 65%, #090b10 100%)' },
   { id: 'closet', name: 'Шкаф', desc: 'Открывается за каплю опыта. Тесно, но атмосферно.', xpCost: 15, starsCost: 10, bgStyle: 'linear-gradient(180deg, #3f2e21 0%, #1f1610 60%, #0c0907 100%)' },
   { id: 'astana', name: 'Набережная Астаны', desc: 'Самая дорогая локация — вид на закат и простор.', xpCost: 500, starsCost: 199, bgStyle: 'linear-gradient(180deg, #1d4ed8 0%, #7c3aed 48%, #f59e0b 85%, #1e293b 100%)' }
 ];
@@ -1173,7 +1173,18 @@ function openWardrobe() {
   wardrobeModal.classList.add('open');
 }
 
+// Куплет для промокодов: играет до конца или пока не закроют менюшку
+const kuplikAudio = new Audio('audio/misc/kuplik.mp3');
+
+function celebratePromo(text) {
+  kuplikAudio.currentTime = 0;
+  kuplikAudio.play().catch((err) => console.warn('kuplik.mp3:', err));
+  document.getElementById('promoDialogText').textContent = text;
+  document.getElementById('promoDialog').classList.add('open');
+}
+
 function closeWardrobe() {
+  kuplikAudio.pause();
   wardrobeModal.classList.remove('open');
   if (returnModeAfterOptions === 'live') {
     game.mode = 'live';
@@ -1242,15 +1253,19 @@ function applyPromoCode() {
   if (code === 'ларп') {
     saveData.xp = Math.max(0, saveData.xp + 1000);
     lastPromoMessage = `Промокод «ЛАРП» активирован: +${formatClasses(1000)}!`;
+    celebratePromo(lastPromoMessage);
   } else if (code === 'императрица') {
     saveData.xp = 999999999999;
     lastPromoMessage = `Промокод «ИМПЕРАТРИЦА» активирован: баланс ${formatClasses(999999999999)}!`;
+    celebratePromo(lastPromoMessage);
   } else if (code === 'лох') {
     saveData.xp = 0;
     lastPromoMessage = `Промокод «ЛОХ» активирован: баланс ${formatClasses(0)}.`;
   } else {
     lastPromoMessage = 'Неизвестный промокод';
   }
+  // после активации подпись под полем не показываем, остаются только ошибки
+  if (['ларп', 'императрица', 'лох'].includes(code)) lastPromoMessage = '';
   persistSave();
   updateHudCounters();
   renderWardrobe();
@@ -1362,7 +1377,10 @@ if (abortStreamCrossBtn) {
     }
   });
 }
-document.getElementById('closeWardrobeBtn').addEventListener('click', closeWardrobe);
+document.getElementById('closeWardrobeBtn').addEventListener('click', () => {
+  if (window.burnTransition) window.burnTransition(closeWardrobe);
+  else closeWardrobe();
+});
 
 // Тап мимо открытого списка закрывает его
 wardrobeModal.addEventListener('click', (e) => {
@@ -1376,6 +1394,10 @@ const adDialog = document.getElementById('adDialog');
 document.getElementById('boredBtn').addEventListener('click', () => adDialog.classList.add('open'));
 adDialog.querySelectorAll('button').forEach((button) => {
   button.addEventListener('click', () => adDialog.classList.remove('open'));
+});
+const promoDialog = document.getElementById('promoDialog');
+promoDialog.querySelectorAll('button').forEach((button) => {
+  button.addEventListener('click', () => promoDialog.classList.remove('open'));
 });
 document.getElementById('startOptionsBtn').addEventListener('click', openWardrobe);
 document.getElementById('startStreamBtn').addEventListener('click', restartStream);
