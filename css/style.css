@@ -35,7 +35,7 @@ html, body {
 
 #locationBg {
   position: absolute;
-  inset: 0;
+  inset: -40px;
   transition: background 0.4s ease;
 }
 
@@ -246,36 +246,6 @@ html, body {
 
 .fx-btn.on-cd .fx-cd {
   display: flex;
-}
-
-#speechBubble {
-  position: fixed;
-  top: 74px;
-  left: 12px;
-  right: 80px;
-  z-index: 22;
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  border-radius: 14px;
-  padding: 9px 12px;
-  font-size: 13px;
-  line-height: 1.35;
-  color: #f1f5f9;
-  backdrop-filter: blur(8px);
-  display: none;
-  pointer-events: none;
-}
-
-#speechBubble.visible {
-  display: block;
-}
-
-#speechTag {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #38bdf8;
-  margin-bottom: 2px;
 }
 
 #chatPanel {
@@ -711,8 +681,7 @@ html, body {
 body.stream-inactive #stageLayer,
 body.stream-inactive #topHud,
 body.stream-inactive #chatPanel,
-body.stream-inactive #effectsDock,
-body.stream-inactive #speechBubble {
+body.stream-inactive #effectsDock {
   display: none !important;
 }
 
@@ -1104,16 +1073,9 @@ body.stream-inactive #verticalFatigueMeter {
   80%      { transform: translateX(0) rotate(-0.04deg); }
 }
 
-#kamilaTalk,
-#kamilaTired { opacity: 0; }
-
-#kamilaRig.mouth-open #kamilaTalk { opacity: 1; }
-#kamilaRig.mouth-open #kamilaSprite { opacity: 0; }
-
-/* Усталое лицо мягко проявляется и так же мягко уходит */
-#kamilaTired { transition: opacity 0.35s ease; }
-#kamilaRig.is-tired #kamilaTired { opacity: 1; }
-#kamilaRig.is-tired #kamilaSprite { opacity: 0; transition: opacity 0s 0.35s; }
+/* Все кадры лежат стопкой, виден только текущий — ничего не мигает */
+#kamilaRig img { opacity: 0; }
+#kamilaRig img.on { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   #kamilaContainer,
@@ -1138,4 +1100,39 @@ body.stream-inactive #verticalFatigueMeter {
 .restart-big-btn.yt-start-btn:active {
   background: #cc0000;
   transform: scale(0.97);
+}
+
+/* === Экран как на телефоне === */
+body { display: flex; justify-content: center; }
+
+/* transform делает #app «экраном»: все position: fixed считаются от него */
+#app {
+  position: relative;
+  width: min(100%, 430px, calc(100vh * 9 / 16));
+  height: 100%;
+  overflow: hidden;
+  transform: translateZ(0);
+}
+
+/* На телефоне в портретной — на весь экран */
+@media (pointer: coarse) and (orientation: portrait) {
+  #app { width: 100%; }
+}
+
+#rotateHint { display: none; }
+
+/* Телефон положили набок — просим повернуть обратно */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #app { width: 100%; }
+  #rotateHint {
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-dark);
+    font-size: 18px;
+    font-weight: 800;
+  }
 }

@@ -13,13 +13,6 @@ const CONFIG = {
     gray: 'data/gray_messages.json'
   },
 
-  // Спрайты Камилы лежат в drawable/avatar/
-  sprites: {
-    idle: 'drawable/avatar/kamila_idle.png',
-    talk: 'drawable/avatar/kamila_talk.png',
-    tired: 'drawable/avatar/kamila_tired.png'
-  },
-
   // Картинки локаций лежат в drawable/location/
   locationImages: {
     room: 'drawable/location/room.png',
@@ -185,14 +178,14 @@ const WRONG_RESPONSES = [
 ];
 
 const COSTUMES = [
-  { id: 'standard', name: 'Домашний', desc: 'Уютный домашний образ без лишнего пафоса.', xpCost: 0, starsCost: 0, avatar: 'drawable/avatar/kamila_idle.png' },
-  { id: 'succubus', name: 'Суккуб', desc: 'Тёмно-алый акцент и драма для чата.', xpCost: 90, starsCost: 25, avatar: 'drawable/avatar/costume_succubus.png' },
-  { id: 'catgirl', name: 'Кошкодевочка', desc: 'Ушки на месте, мяу по настроению.', xpCost: 140, starsCost: 40, avatar: 'drawable/avatar/costume_catgirl.png' },
-  { id: 'larpmila', name: 'Ларпмила', desc: 'Легендарный постироничный ЛАРП-образ.', xpCost: 220, starsCost: 75, avatar: 'drawable/avatar/costume_larpmila.png' },
-  { id: 'altushka', name: 'Альтушка', desc: 'Тёмный альтернативный вайб и характер.', xpCost: 340, starsCost: 120, avatar: 'drawable/avatar/costume_altushka.png' },
-  { id: 'hacker', name: 'Хакер', desc: 'Неоновый терминал, капюшон и взлом эфира.', xpCost: 480, starsCost: 180, avatar: 'drawable/avatar/costume_hacker.png' },
-  { id: 'clown', name: 'Арлекин', desc: 'Элитный финальный образ для тех, кто прошёл всё.', xpCost: 650, starsCost: 250, avatar: 'drawable/avatar/costume_harlequin.png' },
-  { id: 'pioneer', name: 'Пионерка', desc: 'Особый образ.', lockedOnly: true, avatar: 'drawable/avatar/costume_pioneer.png' }
+  { id: 'standard', name: 'Домашний', desc: 'Уютный домашний образ без лишнего пафоса.', xpCost: 0, starsCost: 0, avatar: 'drawable/avatar/standard/idle/1.png' },
+  { id: 'succubus', name: 'Суккуб', desc: 'Тёмно-алый акцент и драма для чата.', xpCost: 90, starsCost: 25, avatar: 'drawable/avatar/succubus/idle/1.png' },
+  { id: 'catgirl', name: 'Кошкодевочка', desc: 'Ушки на месте, мяу по настроению.', xpCost: 140, starsCost: 40, avatar: 'drawable/avatar/catgirl/idle/1.png' },
+  { id: 'larpmila', name: 'Ларпмила', desc: 'Легендарный постироничный ЛАРП-образ.', xpCost: 220, starsCost: 75, avatar: 'drawable/avatar/larpmila/idle/1.png' },
+  { id: 'altushka', name: 'Альтушка', desc: 'Тёмный альтернативный вайб и характер.', xpCost: 340, starsCost: 120, avatar: 'drawable/avatar/altushka/idle/1.png' },
+  { id: 'hacker', name: 'Хакер', desc: 'Неоновый терминал, капюшон и взлом эфира.', xpCost: 480, starsCost: 180, avatar: 'drawable/avatar/hacker/idle/1.png' },
+  { id: 'clown', name: 'Арлекин', desc: 'Элитный финальный образ для тех, кто прошёл всё.', xpCost: 650, starsCost: 250, avatar: 'drawable/avatar/clown/idle/1.png' },
+  { id: 'pioneer', name: 'Пионерка', desc: 'Особый образ.', lockedOnly: true, avatar: 'drawable/avatar/pioneer/idle/1.png' }
 ];
 
 // Пул стартовых фраз (длительность ~15–25 сек; звучит, пока не перебьёт ответ на вопрос)
@@ -530,9 +523,6 @@ const fatigueBar = document.getElementById('fatigueBar');
 const xpDisplay = document.getElementById('xpDisplay');
 const viewersBadge = document.getElementById('viewersBadge');
 const locationBg = document.getElementById('locationBg');
-const kamilaSprite = document.getElementById('kamilaSprite');
-const speechBubble = document.getElementById('speechBubble');
-const speechText = document.getElementById('speechText');
 const chatPanel = document.getElementById('chatPanel');
 const chatResizeHandle = document.getElementById('chatResizeHandle');
 const chatStream = document.getElementById('chatStream');
@@ -565,10 +555,21 @@ function applyAppearance() {
     imgProbe.src = locImgPath;
   }
 
-  updateSpriteState();
+  loadCostume(saveData.equippedCostume);
 }
 
 // === Анимация Камилы ===
+// Кадры: drawable/avatar/<костюм>/<анимация>/1.png, 2.png, 3.png … (без пропусков в нумерации)
+const ANIMS = {
+  idle:  { frameMs: 220 },  // спокойное состояние, по кругу
+  move:  { frameMs: 140 },  // шевелится, изредка один раз
+  talk:  { frameMs: 0 },    // открытый рот, пока играет озвучка
+  tired: { frameMs: 220 },  // усталая
+  drink: { frameMs: 160 }   // пьёт Швепс, один раз
+};
+const MAX_FRAMES = 60;
+const MOVE_PAUSE_MS = [6000, 12000];
+
 // Как часто и надолго ли проскакивает усталое лицо (время в мс)
 const TIRED_FX = {
   minFatigue: 40,            // ниже этой усталости не показываем
@@ -579,22 +580,88 @@ const TIRED_FX = {
 };
 
 const kamilaRig = document.getElementById('kamilaRig');
-const spriteReady = { idle: false, talk: false, tired: false };
+let frames = { idle: [], move: [], talk: [], tired: [], drink: [] };
+let loadedCostume = null;
+let shownFrame = null;
 let isMouthOpen = false;
+let talkFrame = 0;
 let tiredUntil = 0;
 let nextTiredAt = 0;
+let oneShot = null; // { name, startedAt }
+let nextMoveAt = performance.now() + randomInt(...MOVE_PAUSE_MS);
 
-// Картинки грузим один раз, дальше только переключаем видимость — ничего не мигает
-[['idle', 'kamilaSprite'], ['talk', 'kamilaTalk'], ['tired', 'kamilaTired']].forEach(([name, id]) => {
-  const img = document.getElementById(id);
-  img.onload = () => { spriteReady[name] = true; img.style.visibility = ''; };
-  img.onerror = () => { img.style.visibility = 'hidden'; };
-  img.src = CONFIG.sprites[name];
-});
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.alt = '';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function loadFrames(costume, anim) {
+  const list = [];
+  for (let i = 1; i <= MAX_FRAMES; i++) {
+    const img = await loadImage(`drawable/avatar/${costume}/${anim}/${i}.png`);
+    if (!img) break;
+    list.push(img);
+  }
+  return list;
+}
+
+async function loadCostume(costume) {
+  if (loadedCostume === costume) return;
+  loadedCostume = costume;
+  const names = Object.keys(ANIMS);
+  let id = costume;
+  // Нет кадров у костюма — берём домашний
+  if (!(await loadImage(`drawable/avatar/${id}/idle/1.png`))) id = 'standard';
+  const lists = await Promise.all(names.map(name => loadFrames(id, name)));
+  if (loadedCostume !== costume) return; // пока грузили, надели другой
+  frames = Object.fromEntries(names.map((name, i) => [name, lists[i]]));
+  shownFrame = null;
+  oneShot = null;
+  kamilaRig.replaceChildren(...lists.flat());
+  renderFrame();
+}
+
+function showFrame(img) {
+  if (!img || img === shownFrame) return;
+  if (shownFrame) shownFrame.classList.remove('on');
+  img.classList.add('on');
+  shownFrame = img;
+}
+
+function playOnce(name) {
+  if (frames[name].length) oneShot = { name, startedAt: performance.now() };
+}
+
+function renderFrame() {
+  const now = performance.now();
+  const loop = (name) => frames[name][Math.floor(now / ANIMS[name].frameMs) % frames[name].length];
+
+  if (oneShot) {
+    const index = Math.floor((now - oneShot.startedAt) / ANIMS[oneShot.name].frameMs);
+    if (index < frames[oneShot.name].length) return showFrame(frames[oneShot.name][index]);
+    oneShot = null;
+  }
+  if (game.isTalking) {
+    return showFrame(isMouthOpen && frames.talk.length ? frames.talk[talkFrame % frames.talk.length] : loop('idle'));
+  }
+  if (now < tiredUntil && frames.tired.length) return showFrame(loop('tired'));
+  if (now >= nextMoveAt) {
+    nextMoveAt = now + randomInt(...MOVE_PAUSE_MS);
+    playOnce('move');
+  }
+  showFrame(loop('idle'));
+}
+setInterval(renderFrame, 50);
 
 function setMouth(open) {
+  if (open && !isMouthOpen) talkFrame = randomInt(0, 999);
   isMouthOpen = open;
-  kamilaRig.classList.toggle('mouth-open', open);
+  renderFrame();
 }
 
 function stopMouthAnimation() {
@@ -609,8 +676,8 @@ function mouthStep() {
     stopMouthAnimation();
     return;
   }
-  const audioNotPlaying = Boolean(currentAudio && currentAudio.paused);
-  const open = !audioNotPlaying && !isMouthOpen && spriteReady.talk;
+  const audioPlaying = Boolean(currentAudio && !currentAudio.paused);
+  const open = audioPlaying && !isMouthOpen;
   let delay = open ? randomInt(90, 170) : randomInt(70, 140);
   if (!open && Math.random() < 0.14) delay = randomInt(220, 420);
   setMouth(open);
@@ -620,7 +687,6 @@ function mouthStep() {
 function updateSpriteState() {
   if (game.isTalking) {
     tiredUntil = 0;
-    kamilaRig.classList.remove('is-tired');
     if (!game.mouthInterval) game.mouthInterval = setTimeout(mouthStep, 80);
     return;
   }
@@ -637,7 +703,6 @@ setInterval(() => {
     tiredUntil = now + randomInt(...TIRED_FX.show);
     nextTiredAt = tiredUntil + randomInt(...pause);
   }
-  kamilaRig.classList.toggle('is-tired', spriteReady.tired && now < tiredUntil);
 }, 200);
 
 let discoveredStartAudios = [];
@@ -827,9 +892,6 @@ function clearCurrentVoicePlayback() {
     currentAudio.pause();
     currentAudio = null;
   }
-  if ('speechSynthesis' in window) {
-    try { window.speechSynthesis.cancel(); } catch (_) {}
-  }
   answerAudioPlaying = false;
   answerVoiceActive = false;
   voiceChannel = 'none';
@@ -856,10 +918,17 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
     return false;
   }
 
+  // Озвучка только из файлов: нет файла — Камила молчит
+  if (!audioUrl) {
+    if (channel !== 'end' && game.mode === 'live') {
+      waitingForSilenceAfterVoice = true;
+      silenceTimerSec = 0;
+    }
+    return false;
+  }
+
   clearCurrentVoicePlayback();
 
-  speechText.textContent = text;
-  speechBubble.classList.add('visible');
   voiceChannel = channel;
   game.isTalking = true;
   waitingForSilenceAfterVoice = false;
@@ -893,12 +962,6 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
       waitingForSilenceAfterVoice = true;
       silenceTimerSec = 0;
     }
-
-    setTimeout(() => {
-      if (!game.isTalking && !(voiceChannel === 'end' && game.isTalking)) {
-        speechBubble.classList.remove('visible');
-      }
-    }, 900);
   };
 
   const armFallback = (fallbackMs = durationMs) => {
@@ -907,43 +970,22 @@ function kamilaSpeak(text, audioUrl = null, durationMs = 2200, options = {}) {
     game.talkTimeout = setTimeout(finishTalking, Math.max(500, fallbackMs));
   };
 
-  if (audioUrl) {
-    currentAudio = voicePlayer;
-    voicePlayer.onended = finishTalking;
-    voicePlayer.onerror = () => armFallback(durationMs);
-    voicePlayer.onloadedmetadata = () => {
-      if (token !== voiceToken) return;
-      if (Number.isFinite(voicePlayer.duration) && voicePlayer.duration > 0) {
-        armFallback(voicePlayer.duration * 1000 + 600);
-      }
-    };
-    voicePlayer.onplaying = () => {
-      if (token !== voiceToken) return;
-      if (Number.isFinite(voicePlayer.duration) && voicePlayer.duration > 0) {
-        armFallback(voicePlayer.duration * 1000 + 600);
-      } else {
-        clearTimeout(game.talkTimeout);
-      }
-    };
-    voicePlayer.src = audioUrl;
-    armFallback(Math.max(durationMs, 6000));
-    const playPromise = voicePlayer.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => armFallback(durationMs));
+  currentAudio = voicePlayer;
+  voicePlayer.onended = finishTalking;
+  voicePlayer.onerror = finishTalking;
+  voicePlayer.onplaying = () => {
+    if (token !== voiceToken) return;
+    if (Number.isFinite(voicePlayer.duration) && voicePlayer.duration > 0) {
+      armFallback(voicePlayer.duration * 1000 + 600);
+    } else {
+      clearTimeout(game.talkTimeout);
     }
-  } else {
-    if (channel !== 'intro' && 'speechSynthesis' in window) {
-      try {
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = 'ru-RU';
-        utter.rate = 1.05;
-        utter.onend = finishTalking;
-        utter.onerror = () => armFallback(durationMs);
-        window.speechSynthesis.speak(utter);
-        return true;
-      } catch (_) {}
-    }
-    armFallback(durationMs);
+  };
+  voicePlayer.src = audioUrl;
+  armFallback(Math.max(durationMs, 6000));
+  const playPromise = voicePlayer.play();
+  if (playPromise && typeof playPromise.catch === 'function') {
+    playPromise.catch(finishTalking);
   }
   return true;
 }
@@ -1223,8 +1265,9 @@ function triggerSchweppes() {
   if (game.cooldowns.calm > 0 || !game.running) return;
   waitingForSilenceAfterVoice = false; silenceTimerSec = 0;
   setFatigue(game.fatigue - 35);
+  playOnce('drink');
   game.cooldowns.calm = 15;
-  kamilaSpeak('Холодный Шверс зашёл — усталость отступила!', null, 1600);
+  kamilaSpeak('Холодный Швепс зашёл — усталость отступила!', null, 1600);
 }
 
 function triggerConcentration() {
@@ -1283,8 +1326,10 @@ function updateStartAvatar() {
   const img = document.getElementById('startAvatarImg');
   if (!img) return;
   const costume = COSTUMES.find(c => c.id === saveData.equippedCostume) || COSTUMES[0];
-  const targetSrc = costume.avatar || CONFIG.sprites.idle;
+  const targetSrc = costume.avatar;
   img.style.display = 'block';
+  // Если у костюма ещё нет картинки — показываем домашний образ
+  img.onerror = () => { img.onerror = null; img.src = COSTUMES[0].avatar; };
   img.src = targetSrc;
 }
 
@@ -1298,7 +1343,6 @@ function showStartScreen() {
   game.running = false;
   if (!keepEndAudio) {
     clearCurrentVoicePlayback();
-    speechBubble.classList.remove('visible');
   }
   waitingForSilenceAfterVoice = false;
   silenceTimerSec = 0;
@@ -1600,6 +1644,7 @@ function gameLoop(now) {
 
     stepPassiveClasses(dt);
     setFatigue(game.fatigue + CONFIG.passiveFatiguePerSec * dt);
+    if (!game.running) { requestAnimationFrame(gameLoop); return; } // стрим закончился в этом кадре
     stepViewers(dt);
     updateCooldownsUi(dt);
     updateHudCounters();

@@ -1,0 +1,9 @@
+{
+  "name": "Стрим Камилы",
+  "short_name": "Камила",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#090b10",
+  "theme_color": "#090b10"
+}
