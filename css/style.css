@@ -1136,3 +1136,82 @@ body { display: flex; justify-content: center; }
     font-weight: 800;
   }
 }
+
+/* === Планка чата: спокойная, со значком «потяни» === */
+#chatResizeHandle {
+  position: relative;
+  height: 22px;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0;
+  background: transparent;
+  border-bottom: none;
+  cursor: grab;
+}
+#chatResizeHandle:active { cursor: grabbing; }
+
+/* стрелочки вверх и вниз вокруг «ручки» */
+#chatResizeHandle::before,
+#chatResizeHandle::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid rgba(255, 255, 255, 0.55);
+  border-width: 2px 0 0 2px;
+}
+#chatResizeHandle::before { transform: translateY(2px) rotate(45deg); }
+#chatResizeHandle::after  { transform: translateY(-2px) rotate(225deg); }
+
+#chatResizeHandle .handle-pill {
+  width: 48px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.75);
+  transition: width 0.15s ease, background-color 0.15s ease;
+}
+#chatResizeHandle:hover .handle-pill,
+#chatResizeHandle:active .handle-pill { width: 72px; background: #ffffff; }
+
+/* === Суперсилы: одна общая подложка, только значки === */
+#effectsDock {
+  gap: 2px;
+  padding: 5px;
+  border-radius: 30px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+}
+#effectsDock .fx-btn {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  max-width: 48px;
+  max-height: 48px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#effectsDock .fx-btn:active:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+#effectsDock .fx-icon { font-size: 24px; }
+
+/* Тонкая планка без закруглений и с подписью слева */
+#chatPanel { border-radius: 0; }
+.handle-label {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.75);
+}
+#chatResizeHandle::before,
+#chatResizeHandle::after { width: 5px; height: 5px; flex-shrink: 0; }
+#chatResizeHandle .handle-pill { height: 3px; flex-shrink: 0; }
+#chatResizeHandle { gap: 3px; }
+#chatResizeHandle::before { transform: translateY(1px) rotate(45deg); }
+#chatResizeHandle::after  { transform: translateY(-1px) rotate(225deg); }

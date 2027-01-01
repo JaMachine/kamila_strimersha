@@ -50,7 +50,7 @@
   </div>
 
   <div id="verticalFatigueMeter" aria-label="Шкала усталости">
-    <div class="v-fatigue-label">УСТ</div>
+    <div class="v-fatigue-label" style="font-size: 20px; line-height: 1.1;" title="Усталость">🤯</div>
     <div class="v-fatigue-track">
       <div id="verticalFatigueBar"></div>
     </div>
@@ -63,28 +63,24 @@
   </div>
 
   <div id="effectsDock">
-    <button class="fx-btn" id="fxCalmBtn" type="button" title="Снять усталость банкой Швепса">
+    <button class="fx-btn" id="fxCalmBtn" type="button" title="Снять усталость банкой Швепса" aria-label="Снять усталость банкой Швепса">
       <span class="fx-icon">🥤</span>
-      <span class="fx-label">Швепс</span>
       <span class="fx-cd" id="cd-calm"></span>
     </button>
-    <button class="fx-btn" id="fxSlowBtn" type="button" title="Замедлить чат">
+    <button class="fx-btn" id="fxSlowBtn" type="button" title="Замедлить чат" aria-label="Замедлить чат">
       <span class="fx-icon">🧠</span>
-      <span class="fx-label">Концентрация</span>
       <span class="fx-cd" id="cd-slow"></span>
     </button>
-    <button class="fx-btn" id="fxShieldBtn" type="button" title="Выделить нужные вопросы и засчитывать ближайший по клику">
+    <button class="fx-btn" id="fxShieldBtn" type="button" title="Выделить нужные вопросы и засчитывать ближайший по клику" aria-label="Выделить нужные вопросы и засчитывать ближайший по клику">
       <span class="fx-icon">✨</span>
-      <span class="fx-label">Просветление</span>
       <span class="fx-cd" id="cd-shield"></span>
     </button>
   </div>
 
   <div id="chatPanel">
-    <div id="chatResizeHandle" title="Потяни вверх или вниз">
-      <span class="handle-meta">ЧАТ СТРИМА</span>
+    <div id="chatResizeHandle" title="Потяни вверх или вниз" aria-label="Изменить высоту чата">
+      <span class="handle-label">ЧАТ</span>
       <span class="handle-pill"></span>
-      <span class="handle-meta" id="viewersBadge">👁 0</span>
     </div>
     <div id="chatViewport">
       <div id="chatStream"></div>
