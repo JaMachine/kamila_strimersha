@@ -467,7 +467,6 @@ const chatPanel = document.getElementById('chatPanel');
 const chatResizeHandle = document.getElementById('chatResizeHandle');
 const chatStream = document.getElementById('chatStream');
 const startScreen = document.getElementById('startScreen');
-const startXpBadge = document.getElementById('startXpBadge');
 const wardrobeModal = document.getElementById('wardrobeModal');
 const wardrobeBody = document.getElementById('wardrobeBody');
 const wardrobeXp = document.getElementById('wardrobeXp');
@@ -475,25 +474,21 @@ const gameOverModal = document.getElementById('gameOverModal');
 
 let currentAudio = null;
 
+let locationReady = Promise.resolve();
+
 function applyAppearance() {
   const loc = LOCATIONS.find(l => l.id === saveData.equippedLocation) || LOCATIONS[0];
   locationBg.style.background = loc.bgStyle;
   locationBg.style.backgroundImage = 'none';
 
   const locImgPath = CONFIG.locationImages[loc.id];
-  if (locImgPath) {
-    const imgProbe = new Image();
-    imgProbe.onload = () => {
-      locationBg.style.backgroundImage = `url('${locImgPath}')`;
-      locationBg.style.backgroundSize = 'cover';
-      locationBg.style.backgroundPosition = 'center';
-    };
-    imgProbe.onerror = () => {
-      locationBg.style.backgroundImage = 'none';
-      locationBg.style.background = loc.bgStyle;
-    };
-    imgProbe.src = locImgPath;
-  }
+  locationReady = !locImgPath ? Promise.resolve() : loadImage(locImgPath).then((img) => {
+    // нет картинки — остаётся градиент; пока грузили, могли выбрать другую локацию
+    if (!img || saveData.equippedLocation !== loc.id) return;
+    locationBg.style.backgroundImage = `url('${locImgPath}')`;
+    locationBg.style.backgroundSize = 'cover';
+    locationBg.style.backgroundPosition = 'center';
+  });
 
   loadCostume(saveData.equippedCostume);
 }
@@ -534,7 +529,7 @@ function loadImage(src) {
   return new Promise((resolve) => {
     const img = new Image();
     img.alt = '';
-    img.onload = () => resolve(img);
+    img.onload = () => img.decode().catch(() => {}).then(() => resolve(img));
     img.onerror = () => resolve(null);
     img.src = src;
   });
@@ -1152,21 +1147,6 @@ chatResizeHandle.addEventListener('pointermove', (e) => {
 chatResizeHandle.addEventListener('pointerup', () => { isResizingChat = false; });
 chatResizeHandle.addEventListener('pointercancel', () => { isResizingChat = false; });
 
-function updateStartAvatar() {
-  const img = document.getElementById('startAvatarImg');
-  if (!img) return;
-  const costume = COSTUMES.find(c => c.id === saveData.equippedCostume) || COSTUMES[0];
-  const targetSrc = costume.avatar;
-  img.style.display = 'block';
-  // Если у костюма ещё нет картинки — показываем домашний образ
-  img.onerror = () => { img.onerror = null; img.src = COSTUMES[0].avatar; };
-  img.src = targetSrc;
-}
-
-function syncStartXpBadge() {
-  if (startXpBadge) startXpBadge.textContent = `Баланс: ${formatClasses(saveData.xp)}`;
-}
-
 function showStartScreen() {
   const keepEndAudio = (voiceChannel === 'end' && game.isTalking);
   game.mode = 'start';
@@ -1181,8 +1161,6 @@ function showStartScreen() {
   document.body.classList.add('stream-inactive');
   gameOverModal.classList.remove('open');
   wardrobeModal.classList.remove('open');
-  syncStartXpBadge();
-  updateStartAvatar();
   startScreen.classList.add('active');
 }
 
@@ -1197,7 +1175,6 @@ function openWardrobe() {
 
 function closeWardrobe() {
   wardrobeModal.classList.remove('open');
-  syncStartXpBadge();
   if (returnModeAfterOptions === 'live') {
     game.mode = 'live';
     game.running = true;
@@ -1206,8 +1183,7 @@ function closeWardrobe() {
     game.mode = 'gameover';
     gameOverModal.classList.add('open');
   } else {
-    updateStartAvatar();
-  showStartScreen();
+    showStartScreen();
   }
 }
 
@@ -1232,14 +1208,14 @@ function buyWithStarsPlaceholder(kind, itemId, starsCost) {
     if (!saveData.unlockedLocations.includes(itemId)) saveData.unlockedLocations.push(itemId);
     saveData.equippedLocation = itemId;
   }
-  persistSave(); applyAppearance(); updateStartAvatar(); renderWardrobe();
+  persistSave(); applyAppearance(); renderWardrobe();
   kamilaSpeak(`Демо-оплата ${starsCost} ⭐ прошла — образ обновлён!`, null, 1800);
 }
 
 function equipItem(kind, itemId) {
   if (kind === 'costume') saveData.equippedCostume = itemId;
   else saveData.equippedLocation = itemId;
-  persistSave(); applyAppearance(); updateStartAvatar(); renderWardrobe();
+  persistSave(); applyAppearance(); renderWardrobe();
 }
 
 let openDropdownSection = null;
@@ -1250,9 +1226,8 @@ function toggleOptionsDropdown(sectionName) {
   renderWardrobe();
 }
 
-function handleLockedPioneerClick() {
-  lastPromoMessage = 'Персонаж заблокирован';
-  renderWardrobe();
+function handleLockedPioneerClick(button) {
+  button.textContent = '🔒 Персонаж заблокирован';
 }
 
 function applyPromoCode() {
@@ -1278,12 +1253,17 @@ function applyPromoCode() {
   }
   persistSave();
   updateHudCounters();
-  syncStartXpBadge();
   renderWardrobe();
 }
 
 function renderWardrobe() {
-  wardrobeXp.textContent = `Баланс: ${formatClasses(saveData.xp)}`;
+  const balance = saveData.xp.toLocaleString('ru-RU');
+  wardrobeXp.innerHTML = `
+    <div class="balance-label">Баланс</div>
+    <div class="balance-num" style="font-size: min(44px, ${150 / balance.length}cqi)">${balance}</div>
+    <div class="balance-word">${formatClassWord(saveData.xp)}</div>`;
+  // чтобы открытый список не прыгал наверх после перерисовки
+  const oldScroll = wardrobeBody.querySelector('.dropdown-section.open .dropdown-panel')?.scrollTop || 0;
 
   let personalityItemsHtml = '';
   for (const c of COSTUMES) {
@@ -1295,7 +1275,7 @@ function renderWardrobe() {
             <div class="item-desc">${c.desc}</div>
           </div>
           <div class="item-actions">
-            <button class="act-btn btn-locked" type="button" onclick="handleLockedPioneerClick()">🔒 Заблокировано</button>
+            <button class="act-btn btn-locked" type="button" onclick="handleLockedPioneerClick(this)">🔒 Заблокировано</button>
           </div>
         </div>`;
       continue;
@@ -1366,6 +1346,8 @@ function renderWardrobe() {
   `;
 
   wardrobeBody.innerHTML = html;
+  const openPanel = wardrobeBody.querySelector('.dropdown-section.open .dropdown-panel');
+  if (openPanel) openPanel.scrollTop = oldScroll;
 }
 
 const openWardrobeBtn = document.getElementById('openWardrobeBtn');
@@ -1381,6 +1363,20 @@ if (abortStreamCrossBtn) {
   });
 }
 document.getElementById('closeWardrobeBtn').addEventListener('click', closeWardrobe);
+
+// Тап мимо открытого списка закрывает его
+wardrobeModal.addEventListener('click', (e) => {
+  if (openDropdownSection && !e.target.closest('.dropdown-section')) {
+    toggleOptionsDropdown(openDropdownSection);
+  }
+});
+
+// Окошко в стиле Windows XP. Рекламы пока нет: любая кнопка просто закрывает
+const adDialog = document.getElementById('adDialog');
+document.getElementById('boredBtn').addEventListener('click', () => adDialog.classList.add('open'));
+adDialog.querySelectorAll('button').forEach((button) => {
+  button.addEventListener('click', () => adDialog.classList.remove('open'));
+});
 document.getElementById('startOptionsBtn').addEventListener('click', openWardrobe);
 document.getElementById('startStreamBtn').addEventListener('click', restartStream);
 document.getElementById('closeGameOverBtn').addEventListener('click', showStartScreen);
@@ -1492,20 +1488,10 @@ function gameLoop(now) {
 // === Экран загрузки: всё нужное скачивается до начала игры ===
 const cachedAudio = new Map(); // путь к файлу -> уже скачанная копия в памяти
 
-function createLoadingScreen() {
-  const screen = document.createElement('div');
-  screen.style.cssText = 'position:fixed;inset:0;z-index:15000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#090b10;color:#fff;font-weight:800;';
-  screen.innerHTML = '<div></div><div style="width:60%;height:6px;border-radius:3px;background:rgba(255,255,255,0.15);overflow:hidden;"><div style="width:0;height:100%;background:#fff;transition:width .2s;"></div></div>';
-  (document.getElementById('app') || document.body).appendChild(screen);
-  const label = screen.firstChild;
-  const bar = screen.lastChild.firstChild;
-  const progress = (done, total) => {
-    const percent = total ? Math.round(done / total * 100) : 0;
-    label.textContent = `Загрузка… ${percent}%`;
-    bar.style.width = percent + '%';
-  };
-  progress(0, 0);
-  return { progress, remove: () => screen.remove() };
+function showLoadingProgress(done, total) {
+  const percent = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('loadingStatusText').textContent = `Загрузка… ${percent}%`;
+  document.getElementById('loadingBar').style.width = percent + '%';
 }
 
 // Все пути "audio": "..." из файлов с сообщениями
@@ -1530,10 +1516,9 @@ async function cacheAudio(url) {
 async function preloadEverything(progress) {
   await Promise.all([loadPoolsFromJson(), loadAudioManifest()]);
   const audio = collectAnswerAudio(pools, new Set(Object.values(audioPools).flat()));
-  const location = CONFIG.locationImages[saveData.equippedLocation];
   const tasks = [
     () => costumeReady,
-    ...(location ? [() => loadImage(location)] : []),
+    () => locationReady,
     ...[...audio].map(url => () => cacheAudio(url))
   ];
   let done = 0;
@@ -1552,13 +1537,13 @@ async function preloadEverything(progress) {
   updateHudCounters();
   updateViewersUi();
   setFatigue(0);
-  showStartScreen();
   requestAnimationFrame(gameLoop);
 
-  const loading = createLoadingScreen();
+  // Главный экран открывается только после загрузки всего нужного
   try {
-    await preloadEverything(loading.progress);
+    await preloadEverything(showLoadingProgress);
   } finally {
-    loading.remove();
+    showStartScreen();
+    document.getElementById('loadingScreen').classList.remove('active');
   }
 })();
